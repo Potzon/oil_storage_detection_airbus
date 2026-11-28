@@ -1,2 +1,3 @@
 airbus_oil_storage_detection/
-.pyc
+__pycache__/
+*.pyc
