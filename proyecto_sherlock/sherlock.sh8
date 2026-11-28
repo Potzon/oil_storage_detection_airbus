@@ -1,0 +1,182 @@
+{
+    "engine": {
+        "imageSourceMgr": {
+            "__valueOrder": [
+                "fileA"
+            ],
+            "fileA": {
+                "acquired_lines": {
+                    "number": -1
+                },
+                "bytespp": {
+                    "number": 1
+                },
+                "create_id": "file",
+                "device": {
+                    "string": "n/a"
+                },
+                "driver": {
+                    "string": "n/a"
+                },
+                "driver_config": {
+                    "string": "n/a"
+                },
+                "driver_path": {
+                    "string": "n/a"
+                },
+                "file": {
+                    "string": "C:/ProgramData/Teledyne/Sherlock8x64/images/default.bmp"
+                },
+                "height": {
+                    "number": 480
+                },
+                "name": "fileA",
+                "width": {
+                    "number": 640
+                }
+            }
+        },
+        "program": [
+            {
+                "data": {
+                    "children": [
+                        {
+                            "data": {
+                                "bytespp": {
+                                    "number": 1
+                                },
+                                "enabled": {
+                                    "bool": true
+                                },
+                                "height": {
+                                    "number": 480
+                                },
+                                "image_source": {
+                                    "supl": "fileA.handle"
+                                },
+                                "name": "acquireA",
+                                "status": {
+                                    "bool": true
+                                },
+                                "timeout": {
+                                    "number": 5000
+                                },
+                                "width": {
+                                    "number": 640
+                                }
+                            },
+                            "id": "image:acquire",
+                            "instr": "acquireA"
+                        },
+                        {
+                            "data": {
+                                "background_mode": {
+                                    "number": 0
+                                },
+                                "background_value": {
+                                    "number": 0
+                                },
+                                "display_palette": {
+                                    "number": 0
+                                },
+                                "enabled": {
+                                    "bool": true
+                                },
+                                "executed_by_thread": {
+                                    "string": "Worker"
+                                },
+                                "grid_size": {
+                                    "number": 50
+                                },
+                                "interpolation": {
+                                    "number": 1
+                                },
+                                "name": "workspace_mono8A",
+                                "pass": {
+                                    "bool": true
+                                },
+                                "plugin_data": {
+                                    "overlay_data": ""
+                                },
+                                "show_grid": {
+                                    "bool": false
+                                },
+                                "src_image": {
+                                    "supl": "acquireA.image"
+                                },
+                                "tolerance": [],
+                                "userdata": {
+                                    "handle": {
+                                        "showInProgramTree": false
+                                    },
+                                    "image": {
+                                        "showInProgramTree": false
+                                    },
+                                    "pass": {
+                                        "showInProgramTree": false
+                                    },
+                                    "window_geometry": {
+                                        "hScroll": 0,
+                                        "height": 580,
+                                        "maximized": false,
+                                        "minimized": false,
+                                        "posx": 0,
+                                        "posy": 0,
+                                        "vScroll": 0,
+                                        "width": 680,
+                                        "zoom": 1
+                                    }
+                                }
+                            },
+                            "id": "system:imageworkspace_m8",
+                            "instr": "workspace_mono8A"
+                        },
+                        {
+                            "data": {
+                                "code": {
+                                    "script": "// Deteccion de tanques de petroleo (Airbus) en Sherlock 8 -- JavaScript embebido (ES5).\n// Port del proyecto Python: mismo protocolo de evaluacion (tiles 640/512, NMS, IoU>=0.5,\n// matching greedy, P/R/F1) sobre las 20 imagenes de validacion.\n//\n// Este fichero es la FUENTE: build_sh8.py lo incrusta en sherlock.sh8 sustituyendo C:\\\\sherlock_oil.\n// Datos de entrada generados por export_data.py (manifest.txt, images/*.bmp, gt/*.txt).\n//\n// Diferencias inevitables respecto a OpenCV (ver README_sherlock.md):\n//  - CLAHE no existe en Sherlock -> se usa equalize (global) por tile.\n//  - SimpleBlobDetector se emula: barrido de umbrales + connectivity_binary + filtro de\n//    area/circularidad (form_factor) + agrupacion entre umbrales (minRepeatability = 2).\n//    No hay filtro de convexidad.\n\nvar DATA_DIR = \"C:\\\\sherlock_oil\";           // carpeta ASCII con los datos exportados\nvar MAX_IMAGES = 0;                    // 0 = todas; N = solo las N primeras (para probar rapido)\nvar METHODS = [\"blob\", \"blob_density\", \"hough_tiled\"];   // metodos a evaluar\n\nvar TILE = 640, STRIDE = 512, NMS_IOU = 0.3, MAX_PER_TILE = 500;\nvar IOU_MATCH = 0.5;\n\n// --- blob (config ganadora de results/blob_detector_refined.json) ---\nvar BLOB = {\n  minArea: 40, maxArea: 3000,\n  minFormFactor: 0.8,                  // equivale a min_circularity (ajustable al validar)\n  thrMin: 10, thrMax: 220, thrStep: 10,\n  minDistBetweenBlobs: 10, minRepeatability: 2\n};\n// --- filtro de densidad (results/density_filter.json) ---\nvar DENSITY = { radius: 300, minNeighbors: 2 };\n// --- Hough tileado (results/classic_experiments.json; param1/param2 de OpenCV no tienen\n//     equivalente directo en Sherlock: se usan min_radius/max_radius/min_distance) ---\nvar HOUGH = { minRadius: 4, maxRadius: 60, minDistance: 4, filterSize: 5, maxCircles: 500 };\n\n// ---------------------------------------------------------------- utilidades\nfunction log(s) { vs.logger.always(\"\" + s); }\nfunction px(p) { return (p.x !== undefined) ? p.x : p[0]; }\nfunction py(p) { return (p.y !== undefined) ? p.y : p[1]; }\nfunction now() { return new Date().getTime(); }\n\nfunction readLines(path) {\n  var f = vs.File();\n  if (!f.open(path, vs.File.OpenMode.ReadOnly | vs.File.OpenMode.Text))\n    throw new Error(\"No se puede abrir \" + path);\n  var all = f.readAll();\n  f.close();\n  var out = [];\n  for (var i = 0; i < all.length; i++) {\n    var s = (\"\" + all[i]).replace(/[\\r\\n]+$/, \"\");\n    if (s.length > 0) out.push(s);\n  }\n  return out;\n}\n\nfunction readBoxes(path) {\n  var lines = readLines(path), boxes = [];\n  for (var i = 0; i < lines.length; i++) {\n    var p = lines[i].split(\" \");\n    boxes.push([parseFloat(p[0]), parseFloat(p[1]), parseFloat(p[2]), parseFloat(p[3])]);\n  }\n  return boxes;\n}\n\nfunction tileOrigins(size) {\n  var o = [], last = size - TILE;\n  for (var v = 0; v < last; v += STRIDE) o.push(v);\n  o.push(last);\n  return o;\n}\n\n// ---------------------------------------------------------------- geometria / evaluacion\nfunction iou(a, b) {\n  var ix1 = Math.max(a[0], b[0]), iy1 = Math.max(a[1], b[1]);\n  var ix2 = Math.min(a[2], b[2]), iy2 = Math.min(a[3], b[3]);\n  var iw = Math.max(0, ix2 - ix1), ih = Math.max(0, iy2 - iy1);\n  var inter = iw * ih;\n  var union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter;\n  return union > 0 ? inter / union : 0;\n}\n\n// NMS greedy con scores iguales: se respeta el orden de entrada\nfunction nms(boxes, thr) {\n  var keep = [];\n  for (var i = 0; i < boxes.length; i++) {\n    var ok = true;\n    for (var k = 0; k < keep.length; k++) {\n      var a = boxes[i], b = keep[k];\n      if (a[0] >= b[2] || b[0] >= a[2] || a[1] >= b[3] || b[1] >= a[3]) continue;\n      if (iou(a, b) > thr) { ok = false; break; }\n    }\n    if (ok) keep.push(boxes[i]);\n  }\n  return keep;\n}\n\nfunction filterByDensity(boxes, radius, minNeighbors) {\n  var cx = [], cy = [], out = [], r2 = radius * radius, i, j;\n  for (i = 0; i < boxes.length; i++) {\n    cx.push((boxes[i][0] + boxes[i][2]) / 2);\n    cy.push((boxes[i][1] + boxes[i][3]) / 2);\n  }\n  for (i = 0; i < boxes.length; i++) {\n    var n = 0;\n    for (j = 0; j < boxes.length; j++) {\n      if (j === i) continue;\n      var dx = cx[j] - cx[i], dy = cy[j] - cy[i];\n      var d2 = dx * dx + dy * dy;\n      if (d2 > 0 && d2 <= r2 && ++n >= minNeighbors) break;\n    }\n    if (n >= minNeighbors) out.push(boxes[i]);\n  }\n  return out;\n}\n\n// matching greedy en orden de llegada (igual que evaluate.match_detections sin scores)\nfunction matchDetections(pred, gt) {\n  var used = [], j;\n  for (j = 0; j < gt.length; j++) used.push(false);\n  var tp = 0, sumIou = 0;\n  for (var i = 0; i < pred.length; i++) {\n    var best = 0, bj = -1;\n    for (j = 0; j < gt.length; j++) {\n      if (used[j]) continue;\n      var v = iou(pred[i], gt[j]);\n      if (v > best) { best = v; bj = j; }\n    }\n    if (bj >= 0 && best >= IOU_MATCH) { used[bj] = true; tp++; sumIou += best; }\n  }\n  return { tp: tp, fp: pred.length - tp, fn: gt.length - tp, sumIou: sumIou };\n}\n\n// ---------------------------------------------------------------- detectores (por tile)\n// Cada uno recibe (img, roi, tx, ty) y devuelve cajas en coordenadas de la imagen completa.\n\nfunction loadTile(roi, img, tx, ty) {\n  roi.setPosition(vt.Point(tx + TILE / 2, ty + TILE / 2), TILE, TILE, 0);\n  roi.copyFromImage(img, vt.InterpolateNearest);\n}\n\nfunction blobTile(img, roi, tx, ty) {\n  var cells = {}, clusters = [], cs = BLOB.minDistBetweenBlobs;\n  for (var thr = BLOB.thrMin; thr <= BLOB.thrMax; thr += BLOB.thrStep) {\n    loadTile(roi, img, tx, ty);\n    vp.pm.preprocessor.equalize({ context: [roi.image] });\n    vp.pm.preprocessor.threshold({ context: [roi.image], low: 0, high: 255, threshold: thr });\n    var r = vp.pm.algorithm.connectivity_binary({\n      context: [roi.image], detect_black_blobs: false, connect_8_way: true,\n      min_area: BLOB.minArea, max_area: BLOB.maxArea, max_returned: 5000,\n      calculate_perimeter: true\n    });\n    var n = r.count;\n    for (var i = 0; i < n; i++) {\n      if (r.form_factor[i] < BLOB.minFormFactor) continue;\n      var x = px(r.centroid[i]), y = py(r.centroid[i]);\n      var rad = Math.sqrt(r.area[i] / Math.PI);\n      // agrupa blobs de umbrales distintos cuyo centro dista < minDistBetweenBlobs\n      var gx = Math.floor(x / cs), gy = Math.floor(y / cs), hit = null;\n      for (var dx = -1; dx <= 1 && !hit; dx++) for (var dy = -1; dy <= 1 && !hit; dy++) {\n        var lst = cells[(gx + dx) + \"_\" + (gy + dy)];\n        if (!lst) continue;\n        for (var k = 0; k < lst.length; k++) {\n          var c = lst[k], ddx = c.x - x, ddy = c.y - y;\n          if (ddx * ddx + ddy * ddy < cs * cs && c.lastThr !== thr) { hit = c; break; }\n        }\n      }\n      if (hit) {\n        hit.sx += x; hit.sy += y; hit.n++; hit.rs.push(rad); hit.lastThr = thr;\n        hit.x = hit.sx / hit.n; hit.y = hit.sy / hit.n;\n      } else {\n        var nc = { x: x, y: y, sx: x, sy: y, n: 1, rs: [rad], lastThr: thr };\n        clusters.push(nc);\n        var key = gx + \"_\" + gy;\n        (cells[key] = cells[key] || []).push(nc);\n      }\n    }\n  }\n  var boxes = [];\n  for (var q = 0; q < clusters.length && boxes.length < MAX_PER_TILE; q++) {\n    var cl = clusters[q];\n    if (cl.n < BLOB.minRepeatability) continue;\n    cl.rs.sort(function (a, b) { return a - b; });\n    var rr = cl.rs[Math.floor(cl.rs.length / 2)];\n    boxes.push([cl.x - rr + tx, cl.y - rr + ty, cl.x + rr + tx, cl.y + rr + ty]);\n  }\n  return boxes;\n}\n\nfunction houghTile(img, roi, tx, ty) {\n  loadTile(roi, img, tx, ty);\n  vp.pm.preprocessor.equalize({ context: [roi.image] });\n  vp.pm.preprocessor.median({ context: [roi.image] });\n  var h = vp.pm.algorithm.hough_circle({\n    context: [roi.image], filter_size: HOUGH.filterSize,\n    min_radius: HOUGH.minRadius, max_radius: HOUGH.maxRadius,\n    min_distance: HOUGH.minDistance, max_circles: HOUGH.maxCircles, draw_circles: 0\n  });\n  var boxes = [];\n  for (var i = 0; i < h.circle_count && i < MAX_PER_TILE; i++) {\n    var x = px(h.circle_centers[i]), y = py(h.circle_centers[i]), rr = h.circle_radii[i];\n    boxes.push([x - rr + tx, y - rr + ty, x + rr + tx, y + rr + ty]);\n  }\n  return boxes;\n}\n\nfunction detectTiled(img, tileFn) {\n  var roi = vt.RoiRect(), all = [];\n  var xs = tileOrigins(img.width), ys = tileOrigins(img.height);\n  for (var a = 0; a < ys.length; a++)\n    for (var b = 0; b < xs.length; b++) {\n      var tb = tileFn(img, roi, xs[b], ys[a]);\n      for (var i = 0; i < tb.length; i++) all.push(tb[i]);\n    }\n  return nms(all, NMS_IOU);\n}\n\n// ---------------------------------------------------------------- salida\nfunction num(v) { return (isFinite(v) ? Math.round(v * 1e6) / 1e6 : 0); }\n\nfunction writeResults(path, results) {\n  var f = vs.File();\n  if (!f.open(path, vs.File.OpenMode.WriteOnly | vs.File.OpenMode.Truncate | vs.File.OpenMode.Text))\n    throw new Error(\"No se puede escribir \" + path);\n  var parts = [];\n  for (var m in results) {\n    var r = results[m];\n    parts.push('  \"' + m + '\": {\"precision\": ' + num(r.precision) + ', \"recall\": ' + num(r.recall) +\n      ', \"f1\": ' + num(r.f1) + ', \"mean_iou_matched\": ' + num(r.meanIou) + ', \"tp\": ' + r.tp +\n      ', \"fp\": ' + r.fp + ', \"fn\": ' + r.fn + ', \"mean_inference_time_s\": ' + num(r.meanTime) +\n      ', \"images\": ' + r.images + '}');\n  }\n  f.write(\"{\\n\" + parts.join(\",\\n\") + \"\\n}\\n\");\n  f.close();\n}\n\n// ---------------------------------------------------------------- main\n(function main() {\n  var ids = readLines(DATA_DIR + \"\\\\manifest.txt\");\n  if (MAX_IMAGES > 0) ids = ids.slice(0, MAX_IMAGES);\n  log(\"sherlock oil-tank: \" + ids.length + \" imagenes, metodos=\" + METHODS.join(\",\"));\n\n  var acc = {}, mi;\n  for (mi = 0; mi < METHODS.length; mi++)\n    acc[METHODS[mi]] = { tp: 0, fp: 0, fn: 0, sumIou: 0, time: 0, images: 0 };\n\n  for (var n = 0; n < ids.length; n++) {\n    var img = vt.Image();\n    if (!img.load(DATA_DIR + \"\\\\images\\\\\" + ids[n] + \".bmp\"))\n      throw new Error(\"No se puede cargar la imagen \" + ids[n]);\n    var gt = readBoxes(DATA_DIR + \"\\\\gt\\\\\" + ids[n] + \".txt\");\n\n    var blobBoxes = null, blobTime = 0;\n    for (mi = 0; mi < METHODS.length; mi++) {\n      var m = METHODS[mi], pred, t1 = now();\n      if (m === \"blob\" || m === \"blob_density\") {\n        if (blobBoxes === null) { blobBoxes = detectTiled(img, blobTile); blobTime = now() - t1; }\n        var t2 = now();\n        pred = (m === \"blob\") ? blobBoxes : filterByDensity(blobBoxes, DENSITY.radius, DENSITY.minNeighbors);\n        // el tiempo de blob_density incluye el del blob detector previo\n        acc[m].time += (blobTime + (m === \"blob\" ? 0 : now() - t2)) / 1000;\n      } else if (m === \"hough_tiled\") {\n        pred = detectTiled(img, houghTile);\n        acc[m].time += (now() - t1) / 1000;\n      } else {\n        throw new Error(\"metodo desconocido: \" + m);\n      }\n      var r = matchDetections(pred, gt), a = acc[m];\n      a.tp += r.tp; a.fp += r.fp; a.fn += r.fn; a.sumIou += r.sumIou; a.images++;\n      log(\"[\" + (n + 1) + \"/\" + ids.length + \"] \" + ids[n].substr(0, 8) + \" \" + m +\n          \" pred=\" + pred.length + \" gt=\" + gt.length + \" tp=\" + r.tp);\n    }\n  }\n\n  var results = {};\n  for (mi = 0; mi < METHODS.length; mi++) {\n    var k = METHODS[mi], s = acc[k];\n    var p = (s.tp + s.fp) > 0 ? s.tp / (s.tp + s.fp) : 0;\n    var rc = (s.tp + s.fn) > 0 ? s.tp / (s.tp + s.fn) : 0;\n    results[k] = {\n      precision: p, recall: rc, f1: (p + rc) > 0 ? 2 * p * rc / (p + rc) : 0,\n      meanIou: s.tp > 0 ? s.sumIou / s.tp : 0, tp: s.tp, fp: s.fp, fn: s.fn,\n      meanTime: s.images > 0 ? s.time / s.images : 0, images: s.images\n    };\n    log(\"== \" + k + \" P=\" + num(p) + \" R=\" + num(rc) + \" F1=\" + num(results[k].f1) +\n        \" IoU=\" + num(results[k].meanIou) + \" t/img=\" + num(results[k].meanTime) + \"s\");\n  }\n  writeResults(DATA_DIR + \"\\\\sherlock_results.json\", results);\n  log(\"Resultados en \" + DATA_DIR + \"\\\\sherlock_results.json\");\n})();\n"
+                                },
+                                "enabled": {
+                                    "bool": true
+                                },
+                                "name": "oil_tanks"
+                            },
+                            "id": "system:script",
+                            "instr": "oil_tanks"
+                        }
+                    ],
+                    "enabled": {
+                        "bool": true
+                    },
+                    "name": "main",
+                    "run_count": {
+                        "number": 0
+                    },
+                    "run_on": {
+                        "number": 0
+                    },
+                    "runs_per_second": {
+                        "number": 0
+                    },
+                    "tab_index": {
+                        "number": 0
+                    },
+                    "time_since_last_call": {
+                        "number": 0
+                    }
+                },
+                "id": "system:subroutine",
+                "instr": "main"
+            }
+        ]
+    },
+    "info": {
+        "engine build": "x86_64 Jul 29 2026 14:21:41",
+        "engine storage version": 20251124,
+        "engine version": "8.50.01.0712",
+        "os running": "x86_64 Windows 10 Version 2009",
+        "program save time": "22 Nov 2026 18:00:21 +0100"
+    },
+    "tabbedMode": false,
+    "watchedValues": []
+}
