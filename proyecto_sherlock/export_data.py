@@ -26,6 +26,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("--out", default="C:/sherlock_oil")
     ap.add_argument("--split", default="val", choices=["train", "val"])
+    ap.add_argument("--limit", type=int, default=0,
+                    help="solo las N primeras (el grid search de Python usa las 12 primeras de train)")
     args = ap.parse_args()
 
     out = Path(args.out)
@@ -34,6 +36,8 @@ def main():
 
     boxes_by_image = dataset.load_annotations()
     ids = dataset.get_split()[args.split]
+    if args.limit > 0:
+        ids = ids[:args.limit]
 
     for image_id in ids:
         image = dataset.read_image(dataset.image_path(image_id))
