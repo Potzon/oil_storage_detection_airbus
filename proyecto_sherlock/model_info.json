@@ -1,0 +1,9 @@
+{
+  "file": "oil_detect_v1.mod",
+  "size_bytes": 76574720,
+  "sha256": "8654844fe35193c019ce9d19b90906ed616640c2abcc0e3ee86c1e57a2670dbe",
+  "model": "YOLOX-S (Astrocyte 1.53), clase oil_tank, tiles 640x640, confianza 0.25, NMS 0.5, max 300",
+  "dataset_license": "Airbus Oil Storage Detection, CC BY-NC-SA 4.0 (solo uso no comercial)",
+  "drive_file_id": "1RQh5fMgGLhcXxCIE0VmGq0FwSq6b5JxV",
+  "drive_url": "https://drive.google.com/file/d/1RQh5fMgGLhcXxCIE0VmGq0FwSq6b5JxV/view?usp=sharing"
+}

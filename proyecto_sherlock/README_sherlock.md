@@ -56,13 +56,64 @@ evaluada **una única vez** en val. JSON en `results/sherlock_val_results.json`.
 | Python: blob + densidad | 0.626 | 0.248 | 0.355 | 0.671 | 0.43 s |
 | **Sherlock: blob** | 0.633 | 0.183 | **0.284** | 0.732 | 1.38 s |
 | **Sherlock: blob + densidad** | 0.715 | 0.173 | **0.278** | 0.731 | 1.38 s |
+| **Sherlock: YOLOX-S (Astrocyte, `AI_detection`)** | 0.756 | 0.779 | **0.767** | 0.739 | 0.20 s |
 | Python: YOLOv8n (referencia) | 0.812 | 0.876 | 0.843 | 0.809 | 0.37 s |
+
+El tiempo de YOLOX-S excluye la carga del modelo (≈ 5 s, una sola vez); incluida, la media es
+0.44 s/img. JSON en `results/sherlock_ai_val_results.json`.
 
 Sherlock alcanza ≈ 80 % del F1 de Python: más precisión y mejor IoU, pero menos recall (sin
 CLAHE ni filtro de convexidad se pierden tanques de bajo contraste). El filtro de densidad no
 mejora el F1, igual que en Python (+0.001 allí, −0.006 aquí). Calibración en
 `results/sherlock_calibracion_train_ronda3.json` (el F1 en train fue 0.316, en val 0.278: gap
 normal con solo 12 imágenes de tuning).
+
+## Detección con aprendizaje profundo en Sherlock (`sherlock_ai.sh8`)
+
+Sherlock 8.50 no puede cargar un YOLOv8 en ONNX: su instrucción `AI_detection` solo admite modelos
+`.mod` exportados con **Astrocyte** (la herramienta de entrenamiento de Teledyne). Por eso se
+entrenó allí un detector con los mismos tiles que YOLOv8n y se desplegó en Sherlock:
+
+1. `export_astrocyte.py` convierte los tiles YOLO (783 train) al formato de importación de Astrocyte
+   (un `.txt` por imagen: `clase  X1 Y1 X2 Y2`, separado por tabulador).
+2. En Astrocyte (módulo *Object Detection*): YOLOX-S, región 640×640, entrenamiento manual con
+   early stopping (23 épocas, 8 min en una RTX 3060). Modelo exportado `oil_detect_v1.mod`
+   (confianza 0.25, NMS 0.5, máx. 300 detecciones). mAP interno de Astrocyte: 0.824 (optimista,
+   sus tiles de validación se solapan con los de entrenamiento).
+3. `build_ai_sh8.py` genera `sherlock_ai.sh8`: bucle por imagen y tile 640/512 (imagen en color),
+   `AI_detection` en un ROI, NMS entre tiles (0.4) y la misma evaluación que el resto.
+
+```bash
+py -3.12 proyecto_sherlock/export_data.py --color     # añade images_color/ (BMP en color)
+py -3.12 proyecto_sherlock/build_ai_sh8.py            # genera sherlock_ai.sh8
+```
+
+Notas: `AI_detection` ejecuta en modo Demo (sin licencia) y en GPU. Sus salidas
+`center`/`width`/`height` son **locales al tile** (hay que sumar el origen). No expone una
+confianza por caja, así que el NMS entre tiles va en orden de llegada, no por puntuación como en
+Python. Es otro modelo (YOLOX-S, no YOLOv8n) con otro entrenamiento: la comparación es
+"detector de aprendizaje profundo dentro de Sherlock" frente al de Python, no una réplica exacta.
+
+### Compartir el modelo entre equipos (Google Drive)
+
+El `.mod` (76 MB) no va en git. Se sube a Drive una vez y en git queda solo `model_info.json`
+(tamaño, sha256 y enlace), que sirve para descargarlo y comprobar que no está corrupto:
+
+```bash
+# quien lo publica: subir C:/astrocyte_oil/models/oil_detect_v1.mod a Drive, compartirlo y registrar el enlace
+py -3.12 proyecto_sherlock/drive_model.py publish --url "<enlace de Drive>"
+# en el otro PC
+py -3.12 -m pip install gdown
+py -3.12 proyecto_sherlock/drive_model.py download      # -> C:/astrocyte_oil/models/, sha256 verificado
+py -3.12 proyecto_sherlock/drive_model.py verify        # si se descargó a mano desde el navegador
+```
+
+Para no dejar el enlace en el repositorio: `publish --no-link` (guarda solo tamaño y sha256) y quien
+descarga define la variable `OIL_MODEL_URL` (o pasa `--url`); el enlace se comparte por chat.
+
+`gdown` necesita el enlace como "cualquiera con el enlace"; si solo se comparte con compañeros,
+se descarga desde el navegador y se usa `verify`. El modelo deriva de un dataset CC BY-NC-SA 4.0
+(solo uso no comercial): conviene limitar quién tiene el enlace.
 
 ## Métodos
 
@@ -83,7 +134,9 @@ Hough tileado, que sí funciona desde `vp.pm`, queda pendiente de validar el blo
 - El NMS respeta el orden de llegada; Python deja indefinido el desempate con puntuaciones iguales
   (en pruebas con datos reales, 1–5 cajas de diferencia por imagen).
 - Contornos, watershed y DoG no se portan (sin instrucción equivalente o demasiado lentos).
-- YOLOv8n: el entrenamiento y la inferencia siguen en Python (`results/yolo_metrics.json`).
+- YOLOv8n: sigue en Python (`results/yolo_metrics.json`) como referencia; en Sherlock se usa
+  YOLOX-S entrenado con Astrocyte (ver sección anterior).
+- Hough tileado: pendiente, lo realizará otro miembro del equipo.
 
 Verificado con Node contra el código Python: filtro de densidad, matching e IoU dan resultados
 idénticos; los orígenes de tile coinciden. Lo que depende del motor de Sherlock (lectura de las

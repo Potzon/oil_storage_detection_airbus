@@ -28,10 +28,14 @@ def main():
     ap.add_argument("--split", default="val", choices=["train", "val"])
     ap.add_argument("--limit", type=int, default=0,
                     help="solo las N primeras (el grid search de Python usa las 12 primeras de train)")
+    ap.add_argument("--color", action="store_true",
+                    help="ademas de gris, exporta BMP en color a images_color/ (para AI_detection)")
     args = ap.parse_args()
 
     out = Path(args.out)
     (out / "images").mkdir(parents=True, exist_ok=True)
+    if args.color:
+        (out / "images_color").mkdir(parents=True, exist_ok=True)
     (out / "gt").mkdir(parents=True, exist_ok=True)
 
     boxes_by_image = dataset.load_annotations()
@@ -46,6 +50,11 @@ def main():
         if not ok:
             raise IOError(f"no se pudo codificar {image_id}")
         enc.tofile(str(out / "images" / f"{image_id}.bmp"))
+        if args.color:
+            ok, enc_c = cv2.imencode(".bmp", image)
+            if not ok:
+                raise IOError(f"no se pudo codificar {image_id} (color)")
+            enc_c.tofile(str(out / "images_color" / f"{image_id}.bmp"))
 
         with open(out / "gt" / f"{image_id}.txt", "w") as f:
             for x1, y1, x2, y2 in boxes_by_image.get(image_id, []):
