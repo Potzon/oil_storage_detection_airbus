@@ -136,7 +136,7 @@ Hough tileado, que sí funciona desde `vp.pm`, queda pendiente de validar el blo
 - Contornos, watershed y DoG no se portan (sin instrucción equivalente o demasiado lentos).
 - YOLOv8n: sigue en Python (`results/yolo_metrics.json`) como referencia; en Sherlock se usa
   YOLOX-S entrenado con Astrocyte (ver sección anterior).
-- Hough tileado: pendiente, lo realizará otro miembro del equipo.
+- Hough tileado: pendiente.
 
 Verificado con Node contra el código Python: filtro de densidad, matching e IoU dan resultados
 idénticos; los orígenes de tile coinciden. Lo que depende del motor de Sherlock (lectura de las
