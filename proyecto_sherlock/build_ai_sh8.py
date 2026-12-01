@@ -1,9 +1,9 @@
-"""Genera sherlock_ai.sh8 (y sherlock_ai_visualize.sh8): deteccion de tanques con AI_detection (modelo Astrocyte .mod).
+"""Genera sherlock_ai_evaluate.sh8 (y sherlock_ai_demo.sh8): deteccion de tanques con AI_detection (modelo Astrocyte .mod).
 
 Una ejecucion (Run once) procesa UNA imagen: la fuente de imagen "Directory" de Sherlock avanza sola
 a la siguiente imagen de la carpeta en cada ejecucion (20 pulsaciones, o Run continuous).
 
-sherlock_ai.sh8 (medicion)
+sherlock_ai_evaluate.sh8 (medicion)
     number:set                           iter = 0
     while iter < 25                      1 iteracion = 1 tile 640x640 (el modelo solo acepta 640x640)
         number:remainder/integer_divide/multiply/min_2/add   origen del tile -> centro del ROI
@@ -17,13 +17,13 @@ sherlock_ai.sh8 (medicion)
         script post                      guarda las cajas (coordenadas globales) en detections_ai/<id>.txt
         number:increment                 iter + 1
 
-sherlock_ai_visualize.sh8 (--mark, para demos): sin scripts ni temporizador. AI_detection dibuja las cajas y
+sherlock_ai_demo.sh8 (--demo, para demos): sin scripts ni temporizador. AI_detection dibuja las cajas y
 el bucle va DENTRO del workspace, que se ejecuta una vez, asi las cajas de todos los tiles se acumulan.
 
 El NMS entre tiles y las metricas (P/R/F1, IoU) las calcula evaluate_sherlock_ai.py con el mismo
 codigo que el proyecto Python (src/evaluate.py).
 
-Uso:  python proyecto_sherlock/build_ai_sh8.py [--mark] [--data-dir C:/sherlock_oil] [--model ruta.mod]
+Uso:  python proyecto_sherlock/build_ai_sh8.py [--demo] [--data-dir C:/sherlock_oil] [--model ruta.mod]
 Datos: export_data.py --color  (carpeta images_color con las 20 imagenes de validacion)
 """
 import argparse
@@ -121,12 +121,12 @@ def main():
     ap.add_argument("--data-dir", default="C:/sherlock_oil", help="carpeta con images_color/ (la rellena preparar_datos.bat)")
     ap.add_argument("--out-dir", default="C:/sherlock_oil", help="donde el programa guarda detections_ai/ y times_ai.txt")
     ap.add_argument("--model", default="C:/astrocyte_oil/models/oil_detect_v1.mod", help="modelo .mod de Astrocyte")
-    ap.add_argument("--mark", action="store_true",
-                    help="variante de demo: AI_detection dibuja las cajas, sin scripts (sherlock_ai_visualize.sh8)")
+    ap.add_argument("--demo", action="store_true",
+                    help="variante de demo: AI_detection dibuja las cajas, sin scripts (sherlock_ai_demo.sh8)")
     ap.add_argument("--out", default=None)
     args = ap.parse_args()
     if args.out is None:
-        args.out = str(HERE / ("sherlock_ai_visualize.sh8" if args.mark else "sherlock_ai.sh8"))
+        args.out = str(HERE / ("sherlock_ai_demo.sh8" if args.demo else "sherlock_ai_evaluate.sh8"))
     for p in (args.data_dir, args.out_dir, args.model):
         if not p.isascii():
             print(f"AVISO: la ruta {p} tiene caracteres no ASCII y Sherlock no la abrira (renombra la carpeta)")
@@ -144,7 +144,7 @@ def main():
         "algorithm:AI_detection", "AI_detectionA",
         model={"string": args.model}, candidate_number_max=num(300),
         confidence_threshold=num(0.25), overlap_threshold=num(0.5),
-        mark_found_objects=boolean(args.mark),
+        mark_found_objects=boolean(args.demo),
     )
     roi = roi_rect([detection])
     roi["data"]["cx"] = link("roi_cxA.sum")                     # el ROI sigue al tile actual
@@ -172,7 +172,7 @@ def main():
                     result={"number": 0, "recv": "iter.value"})
     loop_code = "ve.iter.value < 25"
 
-    if args.mark:
+    if args.demo:
         ws["data"]["children"] = [container("system:while", "while_iter", tile_ops + [roi, increment],
                                               code=loop_code)]
         main_children = [reset, acquire, ws]

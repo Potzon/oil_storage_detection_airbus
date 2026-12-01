@@ -4,7 +4,7 @@ rem Prepara las carpetas FIJAS que usan los programas de Sherlock (iguales en to
 rem     C:\sherlock_oil\images_color   imagenes de validacion (20)
 rem     C:\sherlock_oil\detections_ai  aqui guarda Sherlock las detecciones
 rem     C:\astrocyte_oil\models        modelo oil_detect_v1.mod
-rem Hay que ejecutarlo UNA vez por PC. No necesita Python.
+rem Hay que ejecutarlo UNA vez por PC.
 rem (Sherlock no resuelve rutas relativas desde la carpeta del programa y no abre rutas con tildes.)
 rem ---------------------------------------------------------------------------------------------
 setlocal
@@ -37,5 +37,5 @@ rem Borra resultados de ejecuciones anteriores para empezar una medicion limpia
 del /Q "%DATOS%\detections_ai\*.txt" "%DATOS%\times_ai.txt" 2>nul
 
 echo.
-echo Listo. Abre sherlock_ai.sh8 en Sherlock y pulsa Run once (una vez por imagen).
+echo Listo. Abre sherlock_ai_evaluate.sh8 en Sherlock y pulsa Run once (una vez por imagen).
 pause

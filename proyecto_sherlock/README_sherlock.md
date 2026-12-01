@@ -8,14 +8,14 @@ NMS, IoU ≥ 0.5, matching greedy y P/R/F1. Funciona en **modo Demo** (sin licen
 
 | Fichero | Para qué |
 |---|---|
-| `sherlock_ai.sh8` | Programa de **medición**: detecta en una imagen por ejecución y guarda las cajas |
-| `sherlock_ai_visualize.sh8` | Programa de **demo**: dibuja las cajas sobre la imagen (sin scripts) |
+| `sherlock_ai_evaluate.sh8` | Programa de **medición**: detecta en una imagen por ejecución y guarda las cajas |
+| `sherlock_ai_demo.sh8` | Programa de **demo**: dibuja las cajas sobre la imagen (sin scripts) |
 | `preparar_datos.bat` | Prepara las carpetas fijas que usan los programas (una vez por PC, sin Python) |
 | `evaluate_sherlock_ai.py` | NMS entre tiles y métricas (P/R/F1, IoU) con el código de `src/evaluate.py` |
 | `datos_val/` | Las 20 imágenes de validación (JPG originales), sus cajas reales y la licencia |
 | `modelo/oil_detect_v1.mod` | Modelo YOLOX-S entrenado con Astrocyte (76 MB, no va en git) |
 | `build_ai_sh8.py` | Genera los dos `.sh8` (solo hace falta si se cambia algo) |
-| `js/ai_post.js` | Único script de `sherlock_ai.sh8` (se incrusta en el `.sh8`) |
+| `js/ai_post.js` | Único script de `sherlock_ai_evaluate.sh8` (se incrusta en el `.sh8`) |
 | `export_astrocyte.py`, `export_data.py`, `drive_model.py` | Datos de entrenamiento para Astrocyte, BMP en color y descarga del modelo |
 | `results/sherlock_ai_val_results.json` | Resultados de la validación |
 
@@ -23,7 +23,7 @@ NMS, IoU ≥ 0.5, matching greedy y P/R/F1. Funciona en **modo Demo** (sin licen
 
 ```
 proyecto_sherlock\preparar_datos.bat          # 1) una vez por PC
-                                              # 2) en Sherlock: abrir sherlock_ai.sh8 y pulsar Run once
+                                              # 2) en Sherlock: abrir sherlock_ai_evaluate.sh8 y pulsar Run once
                                               #    20 veces (una por imagen) o Run continuous
 py -3.12 proyecto_sherlock/evaluate_sherlock_ai.py    # 3) métricas -> C:/sherlock_oil/sherlock_ai_results.json
 ```
@@ -52,7 +52,7 @@ se entrenó allí un detector con los mismos tiles que el YOLOv8n de Python:
 2. En Astrocyte (*Object Detection*): YOLOX-S, región 640×640, entrenamiento manual con early stopping
    (23 épocas, 8 min en una RTX 3060). Exportado con confianza 0.25, NMS 0.5 y máx. 300 detecciones.
    mAP interno de Astrocyte: 0.824 (optimista: sus tiles de validación se solapan con los de entrenamiento).
-3. `sherlock_ai.sh8` procesa **una imagen por ejecución**:
+3. `sherlock_ai_evaluate.sh8` procesa **una imagen por ejecución**:
 
 ```
 number:set                         iter = 0
@@ -72,7 +72,7 @@ while iter < 25                    1 iteración = 1 tile de 640x640 (el modelo s
    17 tipos distintos de instrucción de Sherlock y un único script. `AI_detection` devuelve
    `center`/`width`/`height` **locales al tile**, y no da confianza por caja, así que el NMS entre tiles
    (0.4) lo hace `evaluate_sherlock_ai.py` en orden de llegada.
-4. `sherlock_ai_visualize.sh8` (`build_ai_sh8.py --mark`) es igual pero con `mark_found_objects` activo y
+4. `sherlock_ai_demo.sh8` (`build_ai_sh8.py --demo`) es igual pero con `mark_found_objects` activo y
    con el bucle **dentro** del workspace, que se ejecuta una vez, para que las cajas de todos los tiles se
    acumulen sobre la imagen. No lleva scripts ni temporizador ni guarda detecciones: no sirve para medir.
 
