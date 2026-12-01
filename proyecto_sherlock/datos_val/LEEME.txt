@@ -1,0 +1,11 @@
+Subconjunto de VALIDACION usado en proyecto_sherlock (20 imagenes de 2560x2560).
+
+  images/     JPG originales del dataset Airbus Oil Storage Detection (sin modificar)
+  gt/         cajas reales, una por linea "x1 y1 x2 y2" (de annotations.csv)
+  manifest.txt  ids, en el orden del split (results/split.json, clave "val")
+
+Origen: Airbus Oil Storage Detection Sample Dataset, licencia CC BY-NC-SA 4.0
+(solo uso no comercial, con atribucion y misma licencia). Ver LICENSE.txt de esa carpeta.
+
+Los programas de Sherlock leen una copia en C:\sherlock_oil (ruta ASCII, BMP):
+    py -3.12 proyecto_sherlock/export_data.py --from-bundle --color

@@ -2,3 +2,7 @@ airbus_oil_storage_detection/
 __pycache__/
 *.pyc
 proyecto_sherlock/CONTEXTO.md
+
+proyecto_sherlock/modelo/*.mod
+
+proyecto_sherlock/datos_val/images_color/

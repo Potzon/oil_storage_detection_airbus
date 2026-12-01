@@ -1,3 +1,14 @@
 {
-  "yolox_s_astrocyte": {"precision": 0.755549, "recall": 0.778513, "f1": 0.766859, "mean_iou_matched": 0.739139, "tp": 2587, "fp": 837, "fn": 736, "mean_inference_time_s": 0.4399, "mean_inference_time_s_without_model_load": 0.199895, "images": 20}
+  "yolox_s_astrocyte": {
+    "precision": 0.7555490654205608,
+    "recall": 0.7785133915136925,
+    "f1": 0.7668593448940271,
+    "mean_iou_matched": 0.7391392881903518,
+    "tp": 2587,
+    "fp": 837,
+    "fn": 736,
+    "images": 20,
+    "mean_inference_time_s": 1.235459,
+    "mean_inference_time_s_without_model_load": 0.26403373684210524
+  }
 }

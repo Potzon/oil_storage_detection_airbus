@@ -1,0 +1,506 @@
+{
+    "engine": {
+        "imageSourceMgr": {
+            "__valueOrder": [
+                "dirA"
+            ],
+            "dirA": {
+                "acquired_lines": {
+                    "number": -1
+                },
+                "bytespp": {
+                    "number": 4
+                },
+                "create_id": "dir",
+                "current_file": {
+                    "string": ""
+                },
+                "delay_time": {
+                    "number": 30
+                },
+                "device": {
+                    "string": "n/a"
+                },
+                "dir": {
+                    "string": "C:\\sherlock_oil\\images_color"
+                },
+                "driver": {
+                    "string": "n/a"
+                },
+                "driver_config": {
+                    "string": "n/a"
+                },
+                "driver_path": {
+                    "string": "n/a"
+                },
+                "height": {
+                    "number": 2560
+                },
+                "name": "dirA",
+                "name_filters": {
+                    "string": "*.png *.jpg *.bmp *.tif *.3dr *.crc"
+                },
+                "width": {
+                    "number": 2560
+                }
+            }
+        },
+        "variableMgr": {
+            "__valueOrder": [
+                "iter"
+            ],
+            "iter": {
+                "create_id": "number",
+                "name": "iter",
+                "value": {
+                    "number": 0
+                }
+            }
+        },
+        "program": [
+            {
+                "data": {
+                    "children": [
+                        {
+                            "data": {
+                                "name": "iter_resetA",
+                                "enabled": {
+                                    "bool": true
+                                },
+                                "user_flags": 4,
+                                "set": {
+                                    "number": 0
+                                },
+                                "result": {
+                                    "number": 0,
+                                    "recv": "iter.value"
+                                }
+                            },
+                            "id": "number:set",
+                            "instr": "iter_resetA"
+                        },
+                        {
+                            "data": {
+                                "bytespp": {
+                                    "number": 4
+                                },
+                                "enabled": {
+                                    "bool": true
+                                },
+                                "height": {
+                                    "number": 2560
+                                },
+                                "image_source": {
+                                    "supl": "dirA.handle"
+                                },
+                                "name": "acquireA",
+                                "status": {
+                                    "bool": true
+                                },
+                                "timeout": {
+                                    "number": 5000
+                                },
+                                "width": {
+                                    "number": 2560
+                                }
+                            },
+                            "id": "image:acquire",
+                            "instr": "acquireA"
+                        },
+                        {
+                            "data": {
+                                "background_mode": {
+                                    "number": 0
+                                },
+                                "background_value": {
+                                    "number": 0
+                                },
+                                "children": [
+                                    {
+                                        "data": {
+                                            "name": "while_iter",
+                                            "enabled": {
+                                                "bool": true
+                                            },
+                                            "children": [
+                                                {
+                                                    "data": {
+                                                        "name": "tile_colA",
+                                                        "enabled": {
+                                                            "bool": true
+                                                        },
+                                                        "numerator": {
+                                                            "number": 0,
+                                                            "supl": "iter.value"
+                                                        },
+                                                        "denominator": {
+                                                            "number": 5
+                                                        },
+                                                        "remainder": {
+                                                            "number": 0
+                                                        }
+                                                    },
+                                                    "id": "number:remainder",
+                                                    "instr": "tile_colA"
+                                                },
+                                                {
+                                                    "data": {
+                                                        "name": "tile_rowA",
+                                                        "enabled": {
+                                                            "bool": true
+                                                        },
+                                                        "numerator": {
+                                                            "number": 0,
+                                                            "supl": "iter.value"
+                                                        },
+                                                        "denominator": {
+                                                            "number": 5
+                                                        },
+                                                        "quotient": {
+                                                            "number": 0
+                                                        }
+                                                    },
+                                                    "id": "number:integer_divide",
+                                                    "instr": "tile_rowA"
+                                                },
+                                                {
+                                                    "data": {
+                                                        "name": "tile_x0A",
+                                                        "enabled": {
+                                                            "bool": true
+                                                        },
+                                                        "n1": {
+                                                            "number": 0,
+                                                            "supl": "tile_colA.remainder"
+                                                        },
+                                                        "n2": {
+                                                            "number": 512
+                                                        },
+                                                        "product": {
+                                                            "number": 0
+                                                        }
+                                                    },
+                                                    "id": "number:multiply",
+                                                    "instr": "tile_x0A"
+                                                },
+                                                {
+                                                    "data": {
+                                                        "name": "tile_y0A",
+                                                        "enabled": {
+                                                            "bool": true
+                                                        },
+                                                        "n1": {
+                                                            "number": 0,
+                                                            "supl": "tile_rowA.quotient"
+                                                        },
+                                                        "n2": {
+                                                            "number": 512
+                                                        },
+                                                        "product": {
+                                                            "number": 0
+                                                        }
+                                                    },
+                                                    "id": "number:multiply",
+                                                    "instr": "tile_y0A"
+                                                },
+                                                {
+                                                    "data": {
+                                                        "name": "tile_xA",
+                                                        "enabled": {
+                                                            "bool": true
+                                                        },
+                                                        "n1": {
+                                                            "number": 0,
+                                                            "supl": "tile_x0A.product"
+                                                        },
+                                                        "n2": {
+                                                            "number": 1920
+                                                        },
+                                                        "minimum": {
+                                                            "number": 0
+                                                        }
+                                                    },
+                                                    "id": "number:min_2",
+                                                    "instr": "tile_xA"
+                                                },
+                                                {
+                                                    "data": {
+                                                        "name": "tile_yA",
+                                                        "enabled": {
+                                                            "bool": true
+                                                        },
+                                                        "n1": {
+                                                            "number": 0,
+                                                            "supl": "tile_y0A.product"
+                                                        },
+                                                        "n2": {
+                                                            "number": 1920
+                                                        },
+                                                        "minimum": {
+                                                            "number": 0
+                                                        }
+                                                    },
+                                                    "id": "number:min_2",
+                                                    "instr": "tile_yA"
+                                                },
+                                                {
+                                                    "data": {
+                                                        "name": "roi_cxA",
+                                                        "enabled": {
+                                                            "bool": true
+                                                        },
+                                                        "n0": {
+                                                            "number": 0,
+                                                            "supl": "tile_xA.minimum"
+                                                        },
+                                                        "n1": {
+                                                            "number": 320
+                                                        },
+                                                        "sum": {
+                                                            "number": 0
+                                                        }
+                                                    },
+                                                    "id": "number:add",
+                                                    "instr": "roi_cxA"
+                                                },
+                                                {
+                                                    "data": {
+                                                        "name": "roi_cyA",
+                                                        "enabled": {
+                                                            "bool": true
+                                                        },
+                                                        "n0": {
+                                                            "number": 0,
+                                                            "supl": "tile_yA.minimum"
+                                                        },
+                                                        "n1": {
+                                                            "number": 320
+                                                        },
+                                                        "sum": {
+                                                            "number": 0
+                                                        }
+                                                    },
+                                                    "id": "number:add",
+                                                    "instr": "roi_cyA"
+                                                },
+                                                {
+                                                    "data": {
+                                                        "a": {
+                                                            "number": 0
+                                                        },
+                                                        "children": [
+                                                            {
+                                                                "data": {
+                                                                    "name": "AI_detectionA",
+                                                                    "enabled": {
+                                                                        "bool": true
+                                                                    },
+                                                                    "model": {
+                                                                        "string": "C:/astrocyte_oil/models/oil_detect_v1.mod"
+                                                                    },
+                                                                    "candidate_number_max": {
+                                                                        "number": 300
+                                                                    },
+                                                                    "confidence_threshold": {
+                                                                        "number": 0.25
+                                                                    },
+                                                                    "overlap_threshold": {
+                                                                        "number": 0.5
+                                                                    },
+                                                                    "mark_found_objects": {
+                                                                        "bool": true
+                                                                    }
+                                                                },
+                                                                "id": "algorithm:AI_detection",
+                                                                "instr": "AI_detectionA"
+                                                            }
+                                                        ],
+                                                        "cx": {
+                                                            "number": 0,
+                                                            "supl": "roi_cxA.sum"
+                                                        },
+                                                        "cy": {
+                                                            "number": 0,
+                                                            "supl": "roi_cyA.sum"
+                                                        },
+                                                        "h": {
+                                                            "number": 640
+                                                        },
+                                                        "w": {
+                                                            "number": 640
+                                                        },
+                                                        "interpolation": {
+                                                            "number": 1
+                                                        },
+                                                        "mask_input": {
+                                                            "bool": false
+                                                        },
+                                                        "mask_output": {
+                                                            "bool": false
+                                                        },
+                                                        "modify_image": {
+                                                            "bool": false
+                                                        },
+                                                        "name": "rectA",
+                                                        "pass": {
+                                                            "bool": true
+                                                        },
+                                                        "plugin_data": {
+                                                            "mask_descr": {
+                                                                "invert": false
+                                                            }
+                                                        },
+                                                        "proc_slots": {
+                                                            "boolvector": [
+                                                                true,
+                                                                false,
+                                                                false,
+                                                                false,
+                                                                false,
+                                                                false,
+                                                                false,
+                                                                false,
+                                                                false,
+                                                                false,
+                                                                false,
+                                                                false,
+                                                                false,
+                                                                false,
+                                                                false
+                                                            ]
+                                                        },
+                                                        "tolerance": [],
+                                                        "userdata": {
+                                                            "image": {
+                                                                "showInProgramTree": false
+                                                            },
+                                                            "parent_image": {
+                                                                "showInProgramTree": false
+                                                            },
+                                                            "pass": {
+                                                                "showInProgramTree": false
+                                                            }
+                                                        }
+                                                    },
+                                                    "id": "roi:rectangle",
+                                                    "instr": "rectA"
+                                                },
+                                                {
+                                                    "data": {
+                                                        "name": "iter_incA",
+                                                        "enabled": {
+                                                            "bool": true
+                                                        },
+                                                        "user_flags": 4,
+                                                        "value": {
+                                                            "number": 0,
+                                                            "supl": "iter.value"
+                                                        },
+                                                        "result": {
+                                                            "number": 0,
+                                                            "recv": "iter.value"
+                                                        }
+                                                    },
+                                                    "id": "number:increment",
+                                                    "instr": "iter_incA"
+                                                }
+                                            ],
+                                            "code": {
+                                                "script": "ve.iter.value < 25"
+                                            }
+                                        },
+                                        "id": "system:while",
+                                        "instr": "while_iter"
+                                    }
+                                ],
+                                "display_palette": {
+                                    "number": 0
+                                },
+                                "enabled": {
+                                    "bool": true
+                                },
+                                "executed_by_thread": {
+                                    "string": "Worker"
+                                },
+                                "grid_size": {
+                                    "number": 50
+                                },
+                                "interpolation": {
+                                    "number": 1
+                                },
+                                "name": "workspace_color32A",
+                                "pass": {
+                                    "bool": true
+                                },
+                                "plugin_data": {
+                                    "overlay_data": ""
+                                },
+                                "show_grid": {
+                                    "bool": false
+                                },
+                                "src_image": {
+                                    "supl": "acquireA.image"
+                                },
+                                "tolerance": [],
+                                "userdata": {
+                                    "handle": {
+                                        "showInProgramTree": false
+                                    },
+                                    "image": {
+                                        "showInProgramTree": false
+                                    },
+                                    "pass": {
+                                        "showInProgramTree": false
+                                    },
+                                    "window_geometry": {
+                                        "hScroll": 0,
+                                        "height": 580,
+                                        "maximized": false,
+                                        "minimized": false,
+                                        "posx": 0,
+                                        "posy": 0,
+                                        "vScroll": 0,
+                                        "width": 680,
+                                        "zoom": 1
+                                    }
+                                }
+                            },
+                            "id": "system:imageworkspace_c32",
+                            "instr": "workspace_color32A"
+                        }
+                    ],
+                    "enabled": {
+                        "bool": true
+                    },
+                    "name": "main",
+                    "run_count": {
+                        "number": 0
+                    },
+                    "run_on": {
+                        "number": 0
+                    },
+                    "runs_per_second": {
+                        "number": 0
+                    },
+                    "tab_index": {
+                        "number": 0
+                    },
+                    "time_since_last_call": {
+                        "number": 0
+                    }
+                },
+                "id": "system:subroutine",
+                "instr": "main"
+            }
+        ]
+    },
+    "info": {
+        "engine build": "x86_64 Jul 29 2026 14:21:41",
+        "engine storage version": 20251124,
+        "engine version": "8.50.01.0712",
+        "os running": "x86_64 Windows 10 Version 2009",
+        "program save time": "30 Nov 2026 22:30:00 +0100"
+    },
+    "tabbedMode": false,
+    "watchedValues": []
+}

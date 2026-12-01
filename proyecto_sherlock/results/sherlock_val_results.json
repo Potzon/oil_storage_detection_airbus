@@ -1,4 +1,0 @@
-{
-  "blob_ff0.77_a60": {"form_factor_min": 0.77, "area_min": 60, "precision": 0.632674, "recall": 0.182967, "f1": 0.283847, "mean_iou_matched": 0.732357, "tp": 608, "fp": 353, "fn": 2715, "mean_inference_time_s": 1.38305, "images": 20},
-  "blob_density_ff0.77_a60": {"form_factor_min": 0.77, "area_min": 60, "precision": 0.714819, "recall": 0.172735, "f1": 0.278236, "mean_iou_matched": 0.731483, "tp": 574, "fp": 229, "fn": 2749, "mean_inference_time_s": 1.3838, "images": 20}
-}

@@ -2,18 +2,27 @@
     "engine": {
         "imageSourceMgr": {
             "__valueOrder": [
-                "fileA"
+                "dirA"
             ],
-            "fileA": {
+            "dirA": {
                 "acquired_lines": {
                     "number": -1
                 },
                 "bytespp": {
                     "number": 4
                 },
-                "create_id": "file",
+                "create_id": "dir",
+                "current_file": {
+                    "string": ""
+                },
+                "delay_time": {
+                    "number": 30
+                },
                 "device": {
                     "string": "n/a"
+                },
+                "dir": {
+                    "string": "C:\\sherlock_oil\\images_color"
                 },
                 "driver": {
                     "string": "n/a"
@@ -24,13 +33,13 @@
                 "driver_path": {
                     "string": "n/a"
                 },
-                "file": {
-                    "string": "C:/ProgramData/Teledyne/Sherlock8x64/images/default.bmp"
-                },
                 "height": {
                     "number": 2560
                 },
-                "name": "fileA",
+                "name": "dirA",
+                "name_filters": {
+                    "string": "*.png *.jpg *.bmp *.tif *.3dr *.crc"
+                },
                 "width": {
                     "number": 2560
                 }
@@ -38,35 +47,11 @@
         },
         "variableMgr": {
             "__valueOrder": [
-                "iter",
-                "n_iter",
-                "new_img",
-                "t_img"
+                "iter"
             ],
             "iter": {
                 "create_id": "number",
                 "name": "iter",
-                "value": {
-                    "number": 0
-                }
-            },
-            "n_iter": {
-                "create_id": "number",
-                "name": "n_iter",
-                "value": {
-                    "number": 0
-                }
-            },
-            "new_img": {
-                "create_id": "number",
-                "name": "new_img",
-                "value": {
-                    "number": 0
-                }
-            },
-            "t_img": {
-                "create_id": "number",
-                "name": "t_img",
                 "value": {
                     "number": 0
                 }
@@ -78,16 +63,21 @@
                     "children": [
                         {
                             "data": {
-                                "code": {
-                                    "script": "// ===== lib.js: configuracion y utilidades compartidas (build_sh8.py lo antepone a cada script) =====\n// Los scripts de Sherlock no comparten estado: lo que debe persistir entre iteraciones va en\n// variables de Sherlock (iter, n_iter, new_img, t_img) o en ficheros de trabajo (work_*.txt).\n\nvar DATA_DIR = \"C:\\\\sherlock_oil\";\nvar MAX_IMAGES = 0;                     // 0 = las 20 de validacion; N = solo las N primeras\n\nvar IMG_SIZE = 2560, TILE = 640, STRIDE = 512;\nvar NMS_IOU = 0.3, IOU_MATCH = 0.5, MAX_PER_TILE = 500;\n\n// blob detector (area, umbrales y agrupacion de results/blob_detector_refined.json)\n// El form_factor de Sherlock NO equivale a la circularidad de OpenCV (en tanques reales: mediana\n// 0.65, p95 0.85), asi que se calibra: FF_GRID lista los minimos a probar en la MISMA ejecucion\n// (grid search sobre train); build_sh8.py --ff-grid lo sustituye. Con 1 valor = evaluacion final.\nvar FF_GRID = [0.6];\nvar BLOB = { minArea: 40, maxArea: 3000,\n             thrMin: 10, thrMax: 220, thrStep: 10, minDist: 10, minRepeat: 2 };\nvar AREA_GRID = [40];                   // areas minimas a probar (Python: 20, 30, 40)\nvar CFGS = [];                          // producto FF_GRID x AREA_GRID, evaluado en paralelo\nfor (var ia = 0; ia < AREA_GRID.length; ia++)\n  for (var iff = 0; iff < FF_GRID.length; iff++) CFGS.push({ ff: FF_GRID[iff], area: AREA_GRID[ia] });\nvar FF_MIN = Math.min.apply(null, FF_GRID);\nvar AREA_MIN = Math.min.apply(null, AREA_GRID);\nfunction cfgName(g) { return \"ff\" + CFGS[g].ff + \"_a\" + CFGS[g].area; }\n// filtro de densidad (results/density_filter.json)\nvar DENSITY = { radius: 300, minNeighbors: 2 };\n\nvar F_MANIFEST = DATA_DIR + \"\\\\manifest.txt\";\nvar F_CANDS = DATA_DIR + \"\\\\work_cands.txt\";\nfunction fBoxes(g) { return DATA_DIR + \"\\\\work_boxes_\" + g + \".txt\"; }   // una por valor de FF_GRID\nvar F_IMGRES = DATA_DIR + \"\\\\work_images.txt\";\nvar F_RUNLOG = DATA_DIR + \"\\\\run_log.txt\";\nvar F_RESULTS = DATA_DIR + \"\\\\sherlock_results.json\";\n\nfunction now() { return new Date().getTime(); }\nfunction px(p) { return (p.x !== undefined) ? p.x : p[0]; }\nfunction py(p) { return (p.y !== undefined) ? p.y : p[1]; }\n\n// ---------------------------------------------------------------- ficheros\nvar M_READ = vs.File.OpenMode.ReadOnly | vs.File.OpenMode.Text;\nvar M_APPEND = vs.File.OpenMode.Append | vs.File.OpenMode.WriteOnly | vs.File.OpenMode.Text;\nvar M_WRITE = vs.File.OpenMode.WriteOnly | vs.File.OpenMode.Truncate | vs.File.OpenMode.Text;\n\nfunction readLines(path) {\n  var f = vs.File();\n  if (!f.exists(path)) return [];\n  if (!f.open(path, M_READ)) throw new Error(\"No se puede abrir \" + path);\n  var all = f.readAll(), out = [];\n  f.close();\n  for (var i = 0; i < all.length; i++) {\n    var s = (\"\" + all[i]).replace(/[\\r\\n]+$/, \"\");\n    if (s.length > 0) out.push(s);\n  }\n  return out;\n}\nfunction appendText(path, s) {\n  var f = vs.File();\n  if (!f.open(path, M_APPEND)) throw new Error(\"No se puede escribir \" + path);\n  f.write(s);\n  f.close();\n}\nfunction writeText(path, s) {\n  var f = vs.File();\n  if (!f.open(path, M_WRITE)) throw new Error(\"No se puede escribir \" + path);\n  f.write(s);\n  f.close();\n}\nfunction log(s) { vs.logger.always(\"\" + s); appendText(F_RUNLOG, s + \"\\n\"); }\n\nfunction readBoxes(path) {\n  var lines = readLines(path), boxes = [];\n  for (var i = 0; i < lines.length; i++) {\n    var p = lines[i].split(\" \");\n    boxes.push([parseFloat(p[0]), parseFloat(p[1]), parseFloat(p[2]), parseFloat(p[3])]);\n  }\n  return boxes;\n}\nfunction manifestIds() {\n  var ids = readLines(F_MANIFEST);\n  return (MAX_IMAGES > 0) ? ids.slice(0, MAX_IMAGES) : ids;\n}\n\n// ---------------------------------------------------------------- tiling\nfunction tileOrigins(size) {\n  var o = [], last = size - TILE;\n  for (var v = 0; v < last; v += STRIDE) o.push(v);\n  o.push(last);\n  return o;\n}\nvar XS = tileOrigins(IMG_SIZE);\nvar N_TILES = XS.length * XS.length;\nvar N_THR = Math.floor((BLOB.thrMax - BLOB.thrMin) / BLOB.thrStep) + 1;\nvar PER_IMAGE = N_TILES * N_THR;        // iteraciones del bucle por imagen\n\n// ---------------------------------------------------------------- geometria\nfunction iou(a, b) {\n  var iw = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);\n  var ih = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);\n  if (iw <= 0 || ih <= 0) return 0;\n  var inter = iw * ih;\n  var union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter;\n  return union > 0 ? inter / union : 0;\n}\n\n// rejilla espacial por centro de caja (celda 128 px >= tamano maximo de caja)\nvar CELL = 128;\nfunction cellKey(cx, cy) { return Math.floor(cx / CELL) + \"_\" + Math.floor(cy / CELL); }\nfunction cellNeighbors(grid, cx, cy) {\n  var gx = Math.floor(cx / CELL), gy = Math.floor(cy / CELL), out = [];\n  for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) {\n    var l = grid[(gx + dx) + \"_\" + (gy + dy)];\n    if (l) for (var i = 0; i < l.length; i++) out.push(l[i]);\n  }\n  return out;\n}\nfunction gridAdd(grid, item, cx, cy) {\n  var k = cellKey(cx, cy);\n  (grid[k] = grid[k] || []).push(item);\n}\n\n// NMS greedy con scores iguales (orden de entrada)\nfunction nms(boxes, thr) {\n  var keep = [], grid = {};\n  for (var i = 0; i < boxes.length; i++) {\n    var b = boxes[i], cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, ok = true;\n    var near = cellNeighbors(grid, cx, cy);\n    for (var k = 0; k < near.length; k++) if (iou(b, near[k]) > thr) { ok = false; break; }\n    if (ok) { keep.push(b); gridAdd(grid, b, cx, cy); }\n  }\n  return keep;\n}\n\nfunction filterByDensity(boxes, radius, minNeighbors) {\n  var grid = {}, cs = [], out = [], i, r2 = radius * radius;\n  var G = radius;                                   // celda = radio\n  function key(x, y) { return Math.floor(x / G) + \"_\" + Math.floor(y / G); }\n  for (i = 0; i < boxes.length; i++) {\n    var c = [(boxes[i][0] + boxes[i][2]) / 2, (boxes[i][1] + boxes[i][3]) / 2];\n    cs.push(c);\n    var k = key(c[0], c[1]);\n    (grid[k] = grid[k] || []).push(i);\n  }\n  for (i = 0; i < boxes.length; i++) {\n    var gx = Math.floor(cs[i][0] / G), gy = Math.floor(cs[i][1] / G), n = 0;\n    for (var dx = -1; dx <= 1 && n < minNeighbors; dx++) for (var dy = -1; dy <= 1 && n < minNeighbors; dy++) {\n      var l = grid[(gx + dx) + \"_\" + (gy + dy)];\n      if (!l) continue;\n      for (var q = 0; q < l.length; q++) {\n        var j = l[q];\n        if (j === i) continue;\n        var ddx = cs[j][0] - cs[i][0], ddy = cs[j][1] - cs[i][1], d2 = ddx * ddx + ddy * ddy;\n        if (d2 > 0 && d2 <= r2 && ++n >= minNeighbors) break;\n      }\n    }\n    if (n >= minNeighbors) out.push(boxes[i]);\n  }\n  return out;\n}\n\n// matching greedy en orden de llegada (como evaluate.match_detections sin scores)\nfunction matchDetections(pred, gt) {\n  var grid = {}, used = [], j;\n  for (j = 0; j < gt.length; j++) {\n    used.push(false);\n    gridAdd(grid, j, (gt[j][0] + gt[j][2]) / 2, (gt[j][1] + gt[j][3]) / 2);\n  }\n  var tp = 0, sumIou = 0;\n  for (var i = 0; i < pred.length; i++) {\n    var p = pred[i], near = cellNeighbors(grid, (p[0] + p[2]) / 2, (p[1] + p[3]) / 2);\n    var best = 0, bj = -1;\n    for (var q = 0; q < near.length; q++) {\n      j = near[q];\n      if (used[j]) continue;\n      var v = iou(p, gt[j]);\n      if (v > best || (v === best && v > 0 && j < bj)) { best = v; bj = j; }\n    }\n    if (bj >= 0 && best >= IOU_MATCH) { used[bj] = true; tp++; sumIou += best; }\n  }\n  return { tp: tp, fp: pred.length - tp, fn: gt.length - tp, sumIou: sumIou };\n}\n\n// ---------------------------------------------------------------- emulacion de SimpleBlobDetector\n// cands: [{x, y, r}] en orden de umbral creciente; agrupa por distancia de centros < minDist y\n// conserva los grupos vistos en >= minRepeat umbrales (mismo criterio que OpenCV).\nfunction clusterBlobs(cands) {\n  var cells = {}, clusters = [], cs = BLOB.minDist, i, c;\n  for (i = 0; i < cands.length; i++) {\n    c = cands[i];\n    var gx = Math.floor(c.x / cs), gy = Math.floor(c.y / cs), hit = null;\n    for (var dx = -1; dx <= 1 && !hit; dx++) for (var dy = -1; dy <= 1 && !hit; dy++) {\n      var lst = cells[(gx + dx) + \"_\" + (gy + dy)];\n      if (!lst) continue;\n      for (var k = 0; k < lst.length; k++) {\n        var cl = lst[k], ddx = cl.x - c.x, ddy = cl.y - c.y;\n        if (ddx * ddx + ddy * ddy < cs * cs) { hit = cl; break; }\n      }\n    }\n    if (hit) {\n      hit.sx += c.x; hit.sy += c.y; hit.n++; hit.rs.push(c.r);\n      hit.x = hit.sx / hit.n; hit.y = hit.sy / hit.n;\n    } else {\n      var nc = { x: c.x, y: c.y, sx: c.x, sy: c.y, n: 1, rs: [c.r] };\n      clusters.push(nc);\n      var key = gx + \"_\" + gy;\n      (cells[key] = cells[key] || []).push(nc);\n    }\n  }\n  var out = [];\n  for (i = 0; i < clusters.length && out.length < MAX_PER_TILE; i++) {\n    var q = clusters[i];\n    if (q.n < BLOB.minRepeat) continue;\n    q.rs.sort(function (a, b) { return a - b; });\n    out.push({ x: q.x, y: q.y, r: q.rs[Math.floor(q.rs.length / 2)] });\n  }\n  return out;\n}\n\nfunction num6(v) { return isFinite(v) ? Math.round(v * 1e6) / 1e6 : 0; }\n\n// ===== ai_init.js: una vez antes del bucle (programa AI_detection) =====\n// 1 iteracion = (imagen i, tile t). Las salidas de AI_detection (center, width, height) vienen en\n// coordenadas LOCALES al tile (verificado en Sherlock); se suma el origen del tile en ai_post.js.\n(function () {\n  writeText(F_RUNLOG, \"\");\n  writeText(F_IMGRES, \"\");\n  writeText(fBoxes(0), \"\");\n  var ids = manifestIds();\n  if (ids.length === 0) throw new Error(\"manifest.txt vacio o inexistente en \" + DATA_DIR);\n  ve.iter.value = 0;\n  ve.new_img.value = 0;\n  ve.n_iter.value = ids.length * N_TILES;\n  ve.t_img.value = 0;\n  log(\"init (AI_detection): \" + ids.length + \" imagenes x \" + N_TILES + \" tiles = \" + (ids.length * N_TILES) + \" iteraciones\");\n})();\n"
-                                },
+                                "name": "iter_resetA",
                                 "enabled": {
                                     "bool": true
                                 },
-                                "name": "init"
+                                "user_flags": 4,
+                                "set": {
+                                    "number": 0
+                                },
+                                "result": {
+                                    "number": 0,
+                                    "recv": "iter.value"
+                                }
                             },
-                            "id": "system:script",
-                            "instr": "init"
+                            "id": "number:set",
+                            "instr": "iter_resetA"
                         },
                         {
                             "data": {
@@ -98,24 +88,181 @@
                                 "children": [
                                     {
                                         "data": {
-                                            "code": {
-                                                "script": "// ===== lib.js: configuracion y utilidades compartidas (build_sh8.py lo antepone a cada script) =====\n// Los scripts de Sherlock no comparten estado: lo que debe persistir entre iteraciones va en\n// variables de Sherlock (iter, n_iter, new_img, t_img) o en ficheros de trabajo (work_*.txt).\n\nvar DATA_DIR = \"C:\\\\sherlock_oil\";\nvar MAX_IMAGES = 0;                     // 0 = las 20 de validacion; N = solo las N primeras\n\nvar IMG_SIZE = 2560, TILE = 640, STRIDE = 512;\nvar NMS_IOU = 0.3, IOU_MATCH = 0.5, MAX_PER_TILE = 500;\n\n// blob detector (area, umbrales y agrupacion de results/blob_detector_refined.json)\n// El form_factor de Sherlock NO equivale a la circularidad de OpenCV (en tanques reales: mediana\n// 0.65, p95 0.85), asi que se calibra: FF_GRID lista los minimos a probar en la MISMA ejecucion\n// (grid search sobre train); build_sh8.py --ff-grid lo sustituye. Con 1 valor = evaluacion final.\nvar FF_GRID = [0.6];\nvar BLOB = { minArea: 40, maxArea: 3000,\n             thrMin: 10, thrMax: 220, thrStep: 10, minDist: 10, minRepeat: 2 };\nvar AREA_GRID = [40];                   // areas minimas a probar (Python: 20, 30, 40)\nvar CFGS = [];                          // producto FF_GRID x AREA_GRID, evaluado en paralelo\nfor (var ia = 0; ia < AREA_GRID.length; ia++)\n  for (var iff = 0; iff < FF_GRID.length; iff++) CFGS.push({ ff: FF_GRID[iff], area: AREA_GRID[ia] });\nvar FF_MIN = Math.min.apply(null, FF_GRID);\nvar AREA_MIN = Math.min.apply(null, AREA_GRID);\nfunction cfgName(g) { return \"ff\" + CFGS[g].ff + \"_a\" + CFGS[g].area; }\n// filtro de densidad (results/density_filter.json)\nvar DENSITY = { radius: 300, minNeighbors: 2 };\n\nvar F_MANIFEST = DATA_DIR + \"\\\\manifest.txt\";\nvar F_CANDS = DATA_DIR + \"\\\\work_cands.txt\";\nfunction fBoxes(g) { return DATA_DIR + \"\\\\work_boxes_\" + g + \".txt\"; }   // una por valor de FF_GRID\nvar F_IMGRES = DATA_DIR + \"\\\\work_images.txt\";\nvar F_RUNLOG = DATA_DIR + \"\\\\run_log.txt\";\nvar F_RESULTS = DATA_DIR + \"\\\\sherlock_results.json\";\n\nfunction now() { return new Date().getTime(); }\nfunction px(p) { return (p.x !== undefined) ? p.x : p[0]; }\nfunction py(p) { return (p.y !== undefined) ? p.y : p[1]; }\n\n// ---------------------------------------------------------------- ficheros\nvar M_READ = vs.File.OpenMode.ReadOnly | vs.File.OpenMode.Text;\nvar M_APPEND = vs.File.OpenMode.Append | vs.File.OpenMode.WriteOnly | vs.File.OpenMode.Text;\nvar M_WRITE = vs.File.OpenMode.WriteOnly | vs.File.OpenMode.Truncate | vs.File.OpenMode.Text;\n\nfunction readLines(path) {\n  var f = vs.File();\n  if (!f.exists(path)) return [];\n  if (!f.open(path, M_READ)) throw new Error(\"No se puede abrir \" + path);\n  var all = f.readAll(), out = [];\n  f.close();\n  for (var i = 0; i < all.length; i++) {\n    var s = (\"\" + all[i]).replace(/[\\r\\n]+$/, \"\");\n    if (s.length > 0) out.push(s);\n  }\n  return out;\n}\nfunction appendText(path, s) {\n  var f = vs.File();\n  if (!f.open(path, M_APPEND)) throw new Error(\"No se puede escribir \" + path);\n  f.write(s);\n  f.close();\n}\nfunction writeText(path, s) {\n  var f = vs.File();\n  if (!f.open(path, M_WRITE)) throw new Error(\"No se puede escribir \" + path);\n  f.write(s);\n  f.close();\n}\nfunction log(s) { vs.logger.always(\"\" + s); appendText(F_RUNLOG, s + \"\\n\"); }\n\nfunction readBoxes(path) {\n  var lines = readLines(path), boxes = [];\n  for (var i = 0; i < lines.length; i++) {\n    var p = lines[i].split(\" \");\n    boxes.push([parseFloat(p[0]), parseFloat(p[1]), parseFloat(p[2]), parseFloat(p[3])]);\n  }\n  return boxes;\n}\nfunction manifestIds() {\n  var ids = readLines(F_MANIFEST);\n  return (MAX_IMAGES > 0) ? ids.slice(0, MAX_IMAGES) : ids;\n}\n\n// ---------------------------------------------------------------- tiling\nfunction tileOrigins(size) {\n  var o = [], last = size - TILE;\n  for (var v = 0; v < last; v += STRIDE) o.push(v);\n  o.push(last);\n  return o;\n}\nvar XS = tileOrigins(IMG_SIZE);\nvar N_TILES = XS.length * XS.length;\nvar N_THR = Math.floor((BLOB.thrMax - BLOB.thrMin) / BLOB.thrStep) + 1;\nvar PER_IMAGE = N_TILES * N_THR;        // iteraciones del bucle por imagen\n\n// ---------------------------------------------------------------- geometria\nfunction iou(a, b) {\n  var iw = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);\n  var ih = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);\n  if (iw <= 0 || ih <= 0) return 0;\n  var inter = iw * ih;\n  var union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter;\n  return union > 0 ? inter / union : 0;\n}\n\n// rejilla espacial por centro de caja (celda 128 px >= tamano maximo de caja)\nvar CELL = 128;\nfunction cellKey(cx, cy) { return Math.floor(cx / CELL) + \"_\" + Math.floor(cy / CELL); }\nfunction cellNeighbors(grid, cx, cy) {\n  var gx = Math.floor(cx / CELL), gy = Math.floor(cy / CELL), out = [];\n  for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) {\n    var l = grid[(gx + dx) + \"_\" + (gy + dy)];\n    if (l) for (var i = 0; i < l.length; i++) out.push(l[i]);\n  }\n  return out;\n}\nfunction gridAdd(grid, item, cx, cy) {\n  var k = cellKey(cx, cy);\n  (grid[k] = grid[k] || []).push(item);\n}\n\n// NMS greedy con scores iguales (orden de entrada)\nfunction nms(boxes, thr) {\n  var keep = [], grid = {};\n  for (var i = 0; i < boxes.length; i++) {\n    var b = boxes[i], cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, ok = true;\n    var near = cellNeighbors(grid, cx, cy);\n    for (var k = 0; k < near.length; k++) if (iou(b, near[k]) > thr) { ok = false; break; }\n    if (ok) { keep.push(b); gridAdd(grid, b, cx, cy); }\n  }\n  return keep;\n}\n\nfunction filterByDensity(boxes, radius, minNeighbors) {\n  var grid = {}, cs = [], out = [], i, r2 = radius * radius;\n  var G = radius;                                   // celda = radio\n  function key(x, y) { return Math.floor(x / G) + \"_\" + Math.floor(y / G); }\n  for (i = 0; i < boxes.length; i++) {\n    var c = [(boxes[i][0] + boxes[i][2]) / 2, (boxes[i][1] + boxes[i][3]) / 2];\n    cs.push(c);\n    var k = key(c[0], c[1]);\n    (grid[k] = grid[k] || []).push(i);\n  }\n  for (i = 0; i < boxes.length; i++) {\n    var gx = Math.floor(cs[i][0] / G), gy = Math.floor(cs[i][1] / G), n = 0;\n    for (var dx = -1; dx <= 1 && n < minNeighbors; dx++) for (var dy = -1; dy <= 1 && n < minNeighbors; dy++) {\n      var l = grid[(gx + dx) + \"_\" + (gy + dy)];\n      if (!l) continue;\n      for (var q = 0; q < l.length; q++) {\n        var j = l[q];\n        if (j === i) continue;\n        var ddx = cs[j][0] - cs[i][0], ddy = cs[j][1] - cs[i][1], d2 = ddx * ddx + ddy * ddy;\n        if (d2 > 0 && d2 <= r2 && ++n >= minNeighbors) break;\n      }\n    }\n    if (n >= minNeighbors) out.push(boxes[i]);\n  }\n  return out;\n}\n\n// matching greedy en orden de llegada (como evaluate.match_detections sin scores)\nfunction matchDetections(pred, gt) {\n  var grid = {}, used = [], j;\n  for (j = 0; j < gt.length; j++) {\n    used.push(false);\n    gridAdd(grid, j, (gt[j][0] + gt[j][2]) / 2, (gt[j][1] + gt[j][3]) / 2);\n  }\n  var tp = 0, sumIou = 0;\n  for (var i = 0; i < pred.length; i++) {\n    var p = pred[i], near = cellNeighbors(grid, (p[0] + p[2]) / 2, (p[1] + p[3]) / 2);\n    var best = 0, bj = -1;\n    for (var q = 0; q < near.length; q++) {\n      j = near[q];\n      if (used[j]) continue;\n      var v = iou(p, gt[j]);\n      if (v > best || (v === best && v > 0 && j < bj)) { best = v; bj = j; }\n    }\n    if (bj >= 0 && best >= IOU_MATCH) { used[bj] = true; tp++; sumIou += best; }\n  }\n  return { tp: tp, fp: pred.length - tp, fn: gt.length - tp, sumIou: sumIou };\n}\n\n// ---------------------------------------------------------------- emulacion de SimpleBlobDetector\n// cands: [{x, y, r}] en orden de umbral creciente; agrupa por distancia de centros < minDist y\n// conserva los grupos vistos en >= minRepeat umbrales (mismo criterio que OpenCV).\nfunction clusterBlobs(cands) {\n  var cells = {}, clusters = [], cs = BLOB.minDist, i, c;\n  for (i = 0; i < cands.length; i++) {\n    c = cands[i];\n    var gx = Math.floor(c.x / cs), gy = Math.floor(c.y / cs), hit = null;\n    for (var dx = -1; dx <= 1 && !hit; dx++) for (var dy = -1; dy <= 1 && !hit; dy++) {\n      var lst = cells[(gx + dx) + \"_\" + (gy + dy)];\n      if (!lst) continue;\n      for (var k = 0; k < lst.length; k++) {\n        var cl = lst[k], ddx = cl.x - c.x, ddy = cl.y - c.y;\n        if (ddx * ddx + ddy * ddy < cs * cs) { hit = cl; break; }\n      }\n    }\n    if (hit) {\n      hit.sx += c.x; hit.sy += c.y; hit.n++; hit.rs.push(c.r);\n      hit.x = hit.sx / hit.n; hit.y = hit.sy / hit.n;\n    } else {\n      var nc = { x: c.x, y: c.y, sx: c.x, sy: c.y, n: 1, rs: [c.r] };\n      clusters.push(nc);\n      var key = gx + \"_\" + gy;\n      (cells[key] = cells[key] || []).push(nc);\n    }\n  }\n  var out = [];\n  for (i = 0; i < clusters.length && out.length < MAX_PER_TILE; i++) {\n    var q = clusters[i];\n    if (q.n < BLOB.minRepeat) continue;\n    q.rs.sort(function (a, b) { return a - b; });\n    out.push({ x: q.x, y: q.y, r: q.rs[Math.floor(q.rs.length / 2)] });\n  }\n  return out;\n}\n\nfunction num6(v) { return isFinite(v) ? Math.round(v * 1e6) / 1e6 : 0; }\n\n// ===== ai_pre.js: prepara cada iteracion (imagen i, tile t) =====\n(function () {\n  var k = ve.iter.value;\n  var i = Math.floor(k / N_TILES), t = k % N_TILES;\n  var tx = XS[t % XS.length], ty = XS[Math.floor(t / XS.length)];\n\n  if (t === 0) {                                   // primera iteracion de una imagen nueva (en COLOR)\n    var ids = manifestIds();\n    ve.fileA.file = DATA_DIR + \"\\\\images_color\\\\\" + ids[i] + \".bmp\";\n    ve.new_img.value = 1;\n    ve.t_img.value = now();\n  } else {\n    ve.new_img.value = 0;\n  }\n  ve.rectA.cx = tx + TILE / 2;\n  ve.rectA.cy = ty + TILE / 2;\n  ve.rectA.w = TILE;\n  ve.rectA.h = TILE;\n})();\n"
-                                            },
+                                            "name": "tile_colA",
                                             "enabled": {
                                                 "bool": true
                                             },
-                                            "name": "pre"
+                                            "numerator": {
+                                                "number": 0,
+                                                "supl": "iter.value"
+                                            },
+                                            "denominator": {
+                                                "number": 5
+                                            },
+                                            "remainder": {
+                                                "number": 0
+                                            }
                                         },
-                                        "id": "system:script",
-                                        "instr": "pre"
+                                        "id": "number:remainder",
+                                        "instr": "tile_colA"
                                     },
                                     {
                                         "data": {
-                                            "name": "if_new_img",
+                                            "name": "tile_rowA",
+                                            "enabled": {
+                                                "bool": true
+                                            },
+                                            "numerator": {
+                                                "number": 0,
+                                                "supl": "iter.value"
+                                            },
+                                            "denominator": {
+                                                "number": 5
+                                            },
+                                            "quotient": {
+                                                "number": 0
+                                            }
+                                        },
+                                        "id": "number:integer_divide",
+                                        "instr": "tile_rowA"
+                                    },
+                                    {
+                                        "data": {
+                                            "name": "tile_x0A",
+                                            "enabled": {
+                                                "bool": true
+                                            },
+                                            "n1": {
+                                                "number": 0,
+                                                "supl": "tile_colA.remainder"
+                                            },
+                                            "n2": {
+                                                "number": 512
+                                            },
+                                            "product": {
+                                                "number": 0
+                                            }
+                                        },
+                                        "id": "number:multiply",
+                                        "instr": "tile_x0A"
+                                    },
+                                    {
+                                        "data": {
+                                            "name": "tile_y0A",
+                                            "enabled": {
+                                                "bool": true
+                                            },
+                                            "n1": {
+                                                "number": 0,
+                                                "supl": "tile_rowA.quotient"
+                                            },
+                                            "n2": {
+                                                "number": 512
+                                            },
+                                            "product": {
+                                                "number": 0
+                                            }
+                                        },
+                                        "id": "number:multiply",
+                                        "instr": "tile_y0A"
+                                    },
+                                    {
+                                        "data": {
+                                            "name": "tile_xA",
+                                            "enabled": {
+                                                "bool": true
+                                            },
+                                            "n1": {
+                                                "number": 0,
+                                                "supl": "tile_x0A.product"
+                                            },
+                                            "n2": {
+                                                "number": 1920
+                                            },
+                                            "minimum": {
+                                                "number": 0
+                                            }
+                                        },
+                                        "id": "number:min_2",
+                                        "instr": "tile_xA"
+                                    },
+                                    {
+                                        "data": {
+                                            "name": "tile_yA",
+                                            "enabled": {
+                                                "bool": true
+                                            },
+                                            "n1": {
+                                                "number": 0,
+                                                "supl": "tile_y0A.product"
+                                            },
+                                            "n2": {
+                                                "number": 1920
+                                            },
+                                            "minimum": {
+                                                "number": 0
+                                            }
+                                        },
+                                        "id": "number:min_2",
+                                        "instr": "tile_yA"
+                                    },
+                                    {
+                                        "data": {
+                                            "name": "roi_cxA",
+                                            "enabled": {
+                                                "bool": true
+                                            },
+                                            "n0": {
+                                                "number": 0,
+                                                "supl": "tile_xA.minimum"
+                                            },
+                                            "n1": {
+                                                "number": 320
+                                            },
+                                            "sum": {
+                                                "number": 0
+                                            }
+                                        },
+                                        "id": "number:add",
+                                        "instr": "roi_cxA"
+                                    },
+                                    {
+                                        "data": {
+                                            "name": "roi_cyA",
+                                            "enabled": {
+                                                "bool": true
+                                            },
+                                            "n0": {
+                                                "number": 0,
+                                                "supl": "tile_yA.minimum"
+                                            },
+                                            "n1": {
+                                                "number": 320
+                                            },
+                                            "sum": {
+                                                "number": 0
+                                            }
+                                        },
+                                        "id": "number:add",
+                                        "instr": "roi_cyA"
+                                    },
+                                    {
+                                        "data": {
+                                            "name": "if_first_tile",
                                             "enabled": {
                                                 "bool": true
                                             },
                                             "children": [
+                                                {
+                                                    "data": {
+                                                        "name": "timer_startA",
+                                                        "enabled": {
+                                                            "bool": true
+                                                        }
+                                                    },
+                                                    "id": "io:timer_start",
+                                                    "instr": "timer_startA"
+                                                },
                                                 {
                                                     "data": {
                                                         "bytespp": {
@@ -128,14 +275,14 @@
                                                             "number": 2560
                                                         },
                                                         "image_source": {
-                                                            "supl": "fileA.handle"
+                                                            "supl": "dirA.handle"
                                                         },
                                                         "name": "acquireA",
                                                         "status": {
                                                             "bool": true
                                                         },
                                                         "timeout": {
-                                                            "number": 20000
+                                                            "number": 5000
                                                         },
                                                         "width": {
                                                             "number": 2560
@@ -146,11 +293,11 @@
                                                 }
                                             ],
                                             "code": {
-                                                "script": "ve.new_img.value > 0"
+                                                "script": "ve.iter.value === 0"
                                             }
                                         },
                                         "id": "system:if",
-                                        "instr": "if_new_img"
+                                        "instr": "if_first_tile"
                                     },
                                     {
                                         "data": {
@@ -194,10 +341,12 @@
                                                             }
                                                         ],
                                                         "cx": {
-                                                            "number": 320
+                                                            "number": 0,
+                                                            "supl": "roi_cxA.sum"
                                                         },
                                                         "cy": {
-                                                            "number": 320
+                                                            "number": 0,
+                                                            "supl": "roi_cyA.sum"
                                                         },
                                                         "h": {
                                                             "number": 640
@@ -319,8 +468,24 @@
                                     },
                                     {
                                         "data": {
+                                            "name": "timer_elapsedA",
+                                            "enabled": {
+                                                "bool": true
+                                            },
+                                            "timer": {
+                                                "supl": "timer_startA.timer"
+                                            },
+                                            "elapsed_ms": {
+                                                "number": 0
+                                            }
+                                        },
+                                        "id": "io:timer_elapsed",
+                                        "instr": "timer_elapsedA"
+                                    },
+                                    {
+                                        "data": {
                                             "code": {
-                                                "script": "// ===== lib.js: configuracion y utilidades compartidas (build_sh8.py lo antepone a cada script) =====\n// Los scripts de Sherlock no comparten estado: lo que debe persistir entre iteraciones va en\n// variables de Sherlock (iter, n_iter, new_img, t_img) o en ficheros de trabajo (work_*.txt).\n\nvar DATA_DIR = \"C:\\\\sherlock_oil\";\nvar MAX_IMAGES = 0;                     // 0 = las 20 de validacion; N = solo las N primeras\n\nvar IMG_SIZE = 2560, TILE = 640, STRIDE = 512;\nvar NMS_IOU = 0.3, IOU_MATCH = 0.5, MAX_PER_TILE = 500;\n\n// blob detector (area, umbrales y agrupacion de results/blob_detector_refined.json)\n// El form_factor de Sherlock NO equivale a la circularidad de OpenCV (en tanques reales: mediana\n// 0.65, p95 0.85), asi que se calibra: FF_GRID lista los minimos a probar en la MISMA ejecucion\n// (grid search sobre train); build_sh8.py --ff-grid lo sustituye. Con 1 valor = evaluacion final.\nvar FF_GRID = [0.6];\nvar BLOB = { minArea: 40, maxArea: 3000,\n             thrMin: 10, thrMax: 220, thrStep: 10, minDist: 10, minRepeat: 2 };\nvar AREA_GRID = [40];                   // areas minimas a probar (Python: 20, 30, 40)\nvar CFGS = [];                          // producto FF_GRID x AREA_GRID, evaluado en paralelo\nfor (var ia = 0; ia < AREA_GRID.length; ia++)\n  for (var iff = 0; iff < FF_GRID.length; iff++) CFGS.push({ ff: FF_GRID[iff], area: AREA_GRID[ia] });\nvar FF_MIN = Math.min.apply(null, FF_GRID);\nvar AREA_MIN = Math.min.apply(null, AREA_GRID);\nfunction cfgName(g) { return \"ff\" + CFGS[g].ff + \"_a\" + CFGS[g].area; }\n// filtro de densidad (results/density_filter.json)\nvar DENSITY = { radius: 300, minNeighbors: 2 };\n\nvar F_MANIFEST = DATA_DIR + \"\\\\manifest.txt\";\nvar F_CANDS = DATA_DIR + \"\\\\work_cands.txt\";\nfunction fBoxes(g) { return DATA_DIR + \"\\\\work_boxes_\" + g + \".txt\"; }   // una por valor de FF_GRID\nvar F_IMGRES = DATA_DIR + \"\\\\work_images.txt\";\nvar F_RUNLOG = DATA_DIR + \"\\\\run_log.txt\";\nvar F_RESULTS = DATA_DIR + \"\\\\sherlock_results.json\";\n\nfunction now() { return new Date().getTime(); }\nfunction px(p) { return (p.x !== undefined) ? p.x : p[0]; }\nfunction py(p) { return (p.y !== undefined) ? p.y : p[1]; }\n\n// ---------------------------------------------------------------- ficheros\nvar M_READ = vs.File.OpenMode.ReadOnly | vs.File.OpenMode.Text;\nvar M_APPEND = vs.File.OpenMode.Append | vs.File.OpenMode.WriteOnly | vs.File.OpenMode.Text;\nvar M_WRITE = vs.File.OpenMode.WriteOnly | vs.File.OpenMode.Truncate | vs.File.OpenMode.Text;\n\nfunction readLines(path) {\n  var f = vs.File();\n  if (!f.exists(path)) return [];\n  if (!f.open(path, M_READ)) throw new Error(\"No se puede abrir \" + path);\n  var all = f.readAll(), out = [];\n  f.close();\n  for (var i = 0; i < all.length; i++) {\n    var s = (\"\" + all[i]).replace(/[\\r\\n]+$/, \"\");\n    if (s.length > 0) out.push(s);\n  }\n  return out;\n}\nfunction appendText(path, s) {\n  var f = vs.File();\n  if (!f.open(path, M_APPEND)) throw new Error(\"No se puede escribir \" + path);\n  f.write(s);\n  f.close();\n}\nfunction writeText(path, s) {\n  var f = vs.File();\n  if (!f.open(path, M_WRITE)) throw new Error(\"No se puede escribir \" + path);\n  f.write(s);\n  f.close();\n}\nfunction log(s) { vs.logger.always(\"\" + s); appendText(F_RUNLOG, s + \"\\n\"); }\n\nfunction readBoxes(path) {\n  var lines = readLines(path), boxes = [];\n  for (var i = 0; i < lines.length; i++) {\n    var p = lines[i].split(\" \");\n    boxes.push([parseFloat(p[0]), parseFloat(p[1]), parseFloat(p[2]), parseFloat(p[3])]);\n  }\n  return boxes;\n}\nfunction manifestIds() {\n  var ids = readLines(F_MANIFEST);\n  return (MAX_IMAGES > 0) ? ids.slice(0, MAX_IMAGES) : ids;\n}\n\n// ---------------------------------------------------------------- tiling\nfunction tileOrigins(size) {\n  var o = [], last = size - TILE;\n  for (var v = 0; v < last; v += STRIDE) o.push(v);\n  o.push(last);\n  return o;\n}\nvar XS = tileOrigins(IMG_SIZE);\nvar N_TILES = XS.length * XS.length;\nvar N_THR = Math.floor((BLOB.thrMax - BLOB.thrMin) / BLOB.thrStep) + 1;\nvar PER_IMAGE = N_TILES * N_THR;        // iteraciones del bucle por imagen\n\n// ---------------------------------------------------------------- geometria\nfunction iou(a, b) {\n  var iw = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);\n  var ih = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);\n  if (iw <= 0 || ih <= 0) return 0;\n  var inter = iw * ih;\n  var union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter;\n  return union > 0 ? inter / union : 0;\n}\n\n// rejilla espacial por centro de caja (celda 128 px >= tamano maximo de caja)\nvar CELL = 128;\nfunction cellKey(cx, cy) { return Math.floor(cx / CELL) + \"_\" + Math.floor(cy / CELL); }\nfunction cellNeighbors(grid, cx, cy) {\n  var gx = Math.floor(cx / CELL), gy = Math.floor(cy / CELL), out = [];\n  for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) {\n    var l = grid[(gx + dx) + \"_\" + (gy + dy)];\n    if (l) for (var i = 0; i < l.length; i++) out.push(l[i]);\n  }\n  return out;\n}\nfunction gridAdd(grid, item, cx, cy) {\n  var k = cellKey(cx, cy);\n  (grid[k] = grid[k] || []).push(item);\n}\n\n// NMS greedy con scores iguales (orden de entrada)\nfunction nms(boxes, thr) {\n  var keep = [], grid = {};\n  for (var i = 0; i < boxes.length; i++) {\n    var b = boxes[i], cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, ok = true;\n    var near = cellNeighbors(grid, cx, cy);\n    for (var k = 0; k < near.length; k++) if (iou(b, near[k]) > thr) { ok = false; break; }\n    if (ok) { keep.push(b); gridAdd(grid, b, cx, cy); }\n  }\n  return keep;\n}\n\nfunction filterByDensity(boxes, radius, minNeighbors) {\n  var grid = {}, cs = [], out = [], i, r2 = radius * radius;\n  var G = radius;                                   // celda = radio\n  function key(x, y) { return Math.floor(x / G) + \"_\" + Math.floor(y / G); }\n  for (i = 0; i < boxes.length; i++) {\n    var c = [(boxes[i][0] + boxes[i][2]) / 2, (boxes[i][1] + boxes[i][3]) / 2];\n    cs.push(c);\n    var k = key(c[0], c[1]);\n    (grid[k] = grid[k] || []).push(i);\n  }\n  for (i = 0; i < boxes.length; i++) {\n    var gx = Math.floor(cs[i][0] / G), gy = Math.floor(cs[i][1] / G), n = 0;\n    for (var dx = -1; dx <= 1 && n < minNeighbors; dx++) for (var dy = -1; dy <= 1 && n < minNeighbors; dy++) {\n      var l = grid[(gx + dx) + \"_\" + (gy + dy)];\n      if (!l) continue;\n      for (var q = 0; q < l.length; q++) {\n        var j = l[q];\n        if (j === i) continue;\n        var ddx = cs[j][0] - cs[i][0], ddy = cs[j][1] - cs[i][1], d2 = ddx * ddx + ddy * ddy;\n        if (d2 > 0 && d2 <= r2 && ++n >= minNeighbors) break;\n      }\n    }\n    if (n >= minNeighbors) out.push(boxes[i]);\n  }\n  return out;\n}\n\n// matching greedy en orden de llegada (como evaluate.match_detections sin scores)\nfunction matchDetections(pred, gt) {\n  var grid = {}, used = [], j;\n  for (j = 0; j < gt.length; j++) {\n    used.push(false);\n    gridAdd(grid, j, (gt[j][0] + gt[j][2]) / 2, (gt[j][1] + gt[j][3]) / 2);\n  }\n  var tp = 0, sumIou = 0;\n  for (var i = 0; i < pred.length; i++) {\n    var p = pred[i], near = cellNeighbors(grid, (p[0] + p[2]) / 2, (p[1] + p[3]) / 2);\n    var best = 0, bj = -1;\n    for (var q = 0; q < near.length; q++) {\n      j = near[q];\n      if (used[j]) continue;\n      var v = iou(p, gt[j]);\n      if (v > best || (v === best && v > 0 && j < bj)) { best = v; bj = j; }\n    }\n    if (bj >= 0 && best >= IOU_MATCH) { used[bj] = true; tp++; sumIou += best; }\n  }\n  return { tp: tp, fp: pred.length - tp, fn: gt.length - tp, sumIou: sumIou };\n}\n\n// ---------------------------------------------------------------- emulacion de SimpleBlobDetector\n// cands: [{x, y, r}] en orden de umbral creciente; agrupa por distancia de centros < minDist y\n// conserva los grupos vistos en >= minRepeat umbrales (mismo criterio que OpenCV).\nfunction clusterBlobs(cands) {\n  var cells = {}, clusters = [], cs = BLOB.minDist, i, c;\n  for (i = 0; i < cands.length; i++) {\n    c = cands[i];\n    var gx = Math.floor(c.x / cs), gy = Math.floor(c.y / cs), hit = null;\n    for (var dx = -1; dx <= 1 && !hit; dx++) for (var dy = -1; dy <= 1 && !hit; dy++) {\n      var lst = cells[(gx + dx) + \"_\" + (gy + dy)];\n      if (!lst) continue;\n      for (var k = 0; k < lst.length; k++) {\n        var cl = lst[k], ddx = cl.x - c.x, ddy = cl.y - c.y;\n        if (ddx * ddx + ddy * ddy < cs * cs) { hit = cl; break; }\n      }\n    }\n    if (hit) {\n      hit.sx += c.x; hit.sy += c.y; hit.n++; hit.rs.push(c.r);\n      hit.x = hit.sx / hit.n; hit.y = hit.sy / hit.n;\n    } else {\n      var nc = { x: c.x, y: c.y, sx: c.x, sy: c.y, n: 1, rs: [c.r] };\n      clusters.push(nc);\n      var key = gx + \"_\" + gy;\n      (cells[key] = cells[key] || []).push(nc);\n    }\n  }\n  var out = [];\n  for (i = 0; i < clusters.length && out.length < MAX_PER_TILE; i++) {\n    var q = clusters[i];\n    if (q.n < BLOB.minRepeat) continue;\n    q.rs.sort(function (a, b) { return a - b; });\n    out.push({ x: q.x, y: q.y, r: q.rs[Math.floor(q.rs.length / 2)] });\n  }\n  return out;\n}\n\nfunction num6(v) { return isFinite(v) ? Math.round(v * 1e6) / 1e6 : 0; }\n\n// ===== ai_post.js: lee las detecciones del tile; en el ultimo tile fusiona (NMS) y evalua =====\n// Salidas de AI_detection: num_objects, center (puntos), width, height, angle, centroid.\n// center/width/height son LOCALES al tile (verificado): caja global = center -/+ size/2 + origen del tile.\n(function () {\n  var AI_NMS_IOU = 0.4;                            // igual que detect_full_image de YOLOv8 (iou_nms=0.4)\n  var AI_MAX_DET = 300;\n  var k = ve.iter.value;\n  var i = Math.floor(k / N_TILES), t = k % N_TILES;\n  var tx = XS[t % XS.length], ty = XS[Math.floor(t / XS.length)];\n\n  if (k === 0) {                                   // comprobacion en la primera iteracion\n    var w0 = ve.workspace_color32A.image.width, h0 = ve.workspace_color32A.image.height;\n    log(\"primera iteracion: workspace \" + w0 + \"x\" + h0);\n    if (w0 !== IMG_SIZE || h0 !== IMG_SIZE)\n      throw new Error(\"El workspace no tiene \" + IMG_SIZE + \"x\" + IMG_SIZE + \" (\" + w0 + \"x\" + h0 + \")\");\n  }\n\n  var d = ve.AI_detectionA, n = d.num_objects;\n  var cen = d.center, wid = d.width, hei = d.height;\n  var bl = [], j;\n  for (j = 0; j < n && j < AI_MAX_DET; j++) {\n    var cx = px(cen[j]) + tx, cy = py(cen[j]) + ty, hw = wid[j] / 2, hh = hei[j] / 2;\n    bl.push((cx - hw) + \" \" + (cy - hh) + \" \" + (cx + hw) + \" \" + (cy + hh));\n  }\n  if (bl.length > 0) appendText(fBoxes(0), bl.join(\"\\n\") + \"\\n\");\n\n  if (t === N_TILES - 1) {                         // ultimo tile de la imagen: NMS entre tiles + evaluacion\n    var ids = manifestIds();\n    var gt = readBoxes(DATA_DIR + \"\\\\gt\\\\\" + ids[i] + \".txt\");\n    var tImg = (now() - ve.t_img.value) / 1000;\n    var kept = nms(readBoxes(fBoxes(0)), AI_NMS_IOU);\n    var m = matchDetections(kept, gt);\n    appendText(F_IMGRES, [ids[i], kept.length, m.tp, m.fp, m.fn, num6(m.sumIou), num6(tImg)].join(\" \") + \"\\n\");\n    writeText(fBoxes(0), \"\");\n    log(\"[\" + (i + 1) + \"/\" + ids.length + \"] \" + ids[i].substr(0, 8) + \" gt=\" + gt.length +\n        \" pred=\" + kept.length + \" tp=\" + m.tp + \" | \" + num6(tImg) + \" s\");\n  }\n\n  ve.iter.value = k + 1;\n})();\n"
+                                                "script": "// Guarda en detections_ai\\<id>.txt las cajas del tile actual, en coordenadas de la imagen completa.\n// AI_detection devuelve center/width/height relativos al tile, asi que se suma la esquina del tile.\n// El NMS entre tiles y las metricas (P/R/F1) las calcula evaluate_sherlock_ai.py.\nvar tile = ve.iter.value;                                     // 0..24\nvar x0 = ve.rectA.cx - 320, y0 = ve.rectA.cy - 320;           // esquina superior izquierda del tile\nvar id = (\"\" + ve.dirA.current_file).replace(/\\.[^.]*$/, \"\"); // nombre de la imagen sin extension\nvar out = \"C:\\\\sherlock_oil\\\\detections_ai\\\\\" + id + \".txt\";\n\nvar text = \"\";\nvar d = ve.AI_detectionA;\nfor (var i = 0; i < d.num_objects; i++) {\n  var c = d.center[i];\n  var x = (c.x !== undefined ? c.x : c[0]) + x0, y = (c.y !== undefined ? c.y : c[1]) + y0;\n  text += (x - d.width[i] / 2) + \" \" + (y - d.height[i] / 2) + \" \" +\n          (x + d.width[i] / 2) + \" \" + (y + d.height[i] / 2) + \"\\n\";\n}\n\nvar f = vs.File();\nvar mode = vs.File.OpenMode.WriteOnly | vs.File.OpenMode.Text;\nf.open(out, mode | (tile === 0 ? vs.File.OpenMode.Truncate : vs.File.OpenMode.Append));\nf.write(text);\nf.close();\n\nif (tile === 24) {                                            // ultimo tile: tiempo de la imagen (s)\n  f.open(\"C:\\\\sherlock_oil\\\\times_ai.txt\", mode | vs.File.OpenMode.Append);\n  f.write(id + \" \" + ve.timer_elapsedA.elapsed_ms / 1000 + \"\\n\");\n  f.close();\n}\n"
                                             },
                                             "enabled": {
                                                 "bool": true
@@ -329,27 +494,33 @@
                                         },
                                         "id": "system:script",
                                         "instr": "post"
+                                    },
+                                    {
+                                        "data": {
+                                            "name": "iter_incA",
+                                            "enabled": {
+                                                "bool": true
+                                            },
+                                            "user_flags": 4,
+                                            "value": {
+                                                "number": 0,
+                                                "supl": "iter.value"
+                                            },
+                                            "result": {
+                                                "number": 0,
+                                                "recv": "iter.value"
+                                            }
+                                        },
+                                        "id": "number:increment",
+                                        "instr": "iter_incA"
                                     }
                                 ],
                                 "code": {
-                                    "script": "ve.iter.value < ve.n_iter.value"
+                                    "script": "ve.iter.value < 25"
                                 }
                             },
                             "id": "system:while",
                             "instr": "while_iter"
-                        },
-                        {
-                            "data": {
-                                "code": {
-                                    "script": "// ===== lib.js: configuracion y utilidades compartidas (build_sh8.py lo antepone a cada script) =====\n// Los scripts de Sherlock no comparten estado: lo que debe persistir entre iteraciones va en\n// variables de Sherlock (iter, n_iter, new_img, t_img) o en ficheros de trabajo (work_*.txt).\n\nvar DATA_DIR = \"C:\\\\sherlock_oil\";\nvar MAX_IMAGES = 0;                     // 0 = las 20 de validacion; N = solo las N primeras\n\nvar IMG_SIZE = 2560, TILE = 640, STRIDE = 512;\nvar NMS_IOU = 0.3, IOU_MATCH = 0.5, MAX_PER_TILE = 500;\n\n// blob detector (area, umbrales y agrupacion de results/blob_detector_refined.json)\n// El form_factor de Sherlock NO equivale a la circularidad de OpenCV (en tanques reales: mediana\n// 0.65, p95 0.85), asi que se calibra: FF_GRID lista los minimos a probar en la MISMA ejecucion\n// (grid search sobre train); build_sh8.py --ff-grid lo sustituye. Con 1 valor = evaluacion final.\nvar FF_GRID = [0.6];\nvar BLOB = { minArea: 40, maxArea: 3000,\n             thrMin: 10, thrMax: 220, thrStep: 10, minDist: 10, minRepeat: 2 };\nvar AREA_GRID = [40];                   // areas minimas a probar (Python: 20, 30, 40)\nvar CFGS = [];                          // producto FF_GRID x AREA_GRID, evaluado en paralelo\nfor (var ia = 0; ia < AREA_GRID.length; ia++)\n  for (var iff = 0; iff < FF_GRID.length; iff++) CFGS.push({ ff: FF_GRID[iff], area: AREA_GRID[ia] });\nvar FF_MIN = Math.min.apply(null, FF_GRID);\nvar AREA_MIN = Math.min.apply(null, AREA_GRID);\nfunction cfgName(g) { return \"ff\" + CFGS[g].ff + \"_a\" + CFGS[g].area; }\n// filtro de densidad (results/density_filter.json)\nvar DENSITY = { radius: 300, minNeighbors: 2 };\n\nvar F_MANIFEST = DATA_DIR + \"\\\\manifest.txt\";\nvar F_CANDS = DATA_DIR + \"\\\\work_cands.txt\";\nfunction fBoxes(g) { return DATA_DIR + \"\\\\work_boxes_\" + g + \".txt\"; }   // una por valor de FF_GRID\nvar F_IMGRES = DATA_DIR + \"\\\\work_images.txt\";\nvar F_RUNLOG = DATA_DIR + \"\\\\run_log.txt\";\nvar F_RESULTS = DATA_DIR + \"\\\\sherlock_results.json\";\n\nfunction now() { return new Date().getTime(); }\nfunction px(p) { return (p.x !== undefined) ? p.x : p[0]; }\nfunction py(p) { return (p.y !== undefined) ? p.y : p[1]; }\n\n// ---------------------------------------------------------------- ficheros\nvar M_READ = vs.File.OpenMode.ReadOnly | vs.File.OpenMode.Text;\nvar M_APPEND = vs.File.OpenMode.Append | vs.File.OpenMode.WriteOnly | vs.File.OpenMode.Text;\nvar M_WRITE = vs.File.OpenMode.WriteOnly | vs.File.OpenMode.Truncate | vs.File.OpenMode.Text;\n\nfunction readLines(path) {\n  var f = vs.File();\n  if (!f.exists(path)) return [];\n  if (!f.open(path, M_READ)) throw new Error(\"No se puede abrir \" + path);\n  var all = f.readAll(), out = [];\n  f.close();\n  for (var i = 0; i < all.length; i++) {\n    var s = (\"\" + all[i]).replace(/[\\r\\n]+$/, \"\");\n    if (s.length > 0) out.push(s);\n  }\n  return out;\n}\nfunction appendText(path, s) {\n  var f = vs.File();\n  if (!f.open(path, M_APPEND)) throw new Error(\"No se puede escribir \" + path);\n  f.write(s);\n  f.close();\n}\nfunction writeText(path, s) {\n  var f = vs.File();\n  if (!f.open(path, M_WRITE)) throw new Error(\"No se puede escribir \" + path);\n  f.write(s);\n  f.close();\n}\nfunction log(s) { vs.logger.always(\"\" + s); appendText(F_RUNLOG, s + \"\\n\"); }\n\nfunction readBoxes(path) {\n  var lines = readLines(path), boxes = [];\n  for (var i = 0; i < lines.length; i++) {\n    var p = lines[i].split(\" \");\n    boxes.push([parseFloat(p[0]), parseFloat(p[1]), parseFloat(p[2]), parseFloat(p[3])]);\n  }\n  return boxes;\n}\nfunction manifestIds() {\n  var ids = readLines(F_MANIFEST);\n  return (MAX_IMAGES > 0) ? ids.slice(0, MAX_IMAGES) : ids;\n}\n\n// ---------------------------------------------------------------- tiling\nfunction tileOrigins(size) {\n  var o = [], last = size - TILE;\n  for (var v = 0; v < last; v += STRIDE) o.push(v);\n  o.push(last);\n  return o;\n}\nvar XS = tileOrigins(IMG_SIZE);\nvar N_TILES = XS.length * XS.length;\nvar N_THR = Math.floor((BLOB.thrMax - BLOB.thrMin) / BLOB.thrStep) + 1;\nvar PER_IMAGE = N_TILES * N_THR;        // iteraciones del bucle por imagen\n\n// ---------------------------------------------------------------- geometria\nfunction iou(a, b) {\n  var iw = Math.min(a[2], b[2]) - Math.max(a[0], b[0]);\n  var ih = Math.min(a[3], b[3]) - Math.max(a[1], b[1]);\n  if (iw <= 0 || ih <= 0) return 0;\n  var inter = iw * ih;\n  var union = (a[2] - a[0]) * (a[3] - a[1]) + (b[2] - b[0]) * (b[3] - b[1]) - inter;\n  return union > 0 ? inter / union : 0;\n}\n\n// rejilla espacial por centro de caja (celda 128 px >= tamano maximo de caja)\nvar CELL = 128;\nfunction cellKey(cx, cy) { return Math.floor(cx / CELL) + \"_\" + Math.floor(cy / CELL); }\nfunction cellNeighbors(grid, cx, cy) {\n  var gx = Math.floor(cx / CELL), gy = Math.floor(cy / CELL), out = [];\n  for (var dx = -1; dx <= 1; dx++) for (var dy = -1; dy <= 1; dy++) {\n    var l = grid[(gx + dx) + \"_\" + (gy + dy)];\n    if (l) for (var i = 0; i < l.length; i++) out.push(l[i]);\n  }\n  return out;\n}\nfunction gridAdd(grid, item, cx, cy) {\n  var k = cellKey(cx, cy);\n  (grid[k] = grid[k] || []).push(item);\n}\n\n// NMS greedy con scores iguales (orden de entrada)\nfunction nms(boxes, thr) {\n  var keep = [], grid = {};\n  for (var i = 0; i < boxes.length; i++) {\n    var b = boxes[i], cx = (b[0] + b[2]) / 2, cy = (b[1] + b[3]) / 2, ok = true;\n    var near = cellNeighbors(grid, cx, cy);\n    for (var k = 0; k < near.length; k++) if (iou(b, near[k]) > thr) { ok = false; break; }\n    if (ok) { keep.push(b); gridAdd(grid, b, cx, cy); }\n  }\n  return keep;\n}\n\nfunction filterByDensity(boxes, radius, minNeighbors) {\n  var grid = {}, cs = [], out = [], i, r2 = radius * radius;\n  var G = radius;                                   // celda = radio\n  function key(x, y) { return Math.floor(x / G) + \"_\" + Math.floor(y / G); }\n  for (i = 0; i < boxes.length; i++) {\n    var c = [(boxes[i][0] + boxes[i][2]) / 2, (boxes[i][1] + boxes[i][3]) / 2];\n    cs.push(c);\n    var k = key(c[0], c[1]);\n    (grid[k] = grid[k] || []).push(i);\n  }\n  for (i = 0; i < boxes.length; i++) {\n    var gx = Math.floor(cs[i][0] / G), gy = Math.floor(cs[i][1] / G), n = 0;\n    for (var dx = -1; dx <= 1 && n < minNeighbors; dx++) for (var dy = -1; dy <= 1 && n < minNeighbors; dy++) {\n      var l = grid[(gx + dx) + \"_\" + (gy + dy)];\n      if (!l) continue;\n      for (var q = 0; q < l.length; q++) {\n        var j = l[q];\n        if (j === i) continue;\n        var ddx = cs[j][0] - cs[i][0], ddy = cs[j][1] - cs[i][1], d2 = ddx * ddx + ddy * ddy;\n        if (d2 > 0 && d2 <= r2 && ++n >= minNeighbors) break;\n      }\n    }\n    if (n >= minNeighbors) out.push(boxes[i]);\n  }\n  return out;\n}\n\n// matching greedy en orden de llegada (como evaluate.match_detections sin scores)\nfunction matchDetections(pred, gt) {\n  var grid = {}, used = [], j;\n  for (j = 0; j < gt.length; j++) {\n    used.push(false);\n    gridAdd(grid, j, (gt[j][0] + gt[j][2]) / 2, (gt[j][1] + gt[j][3]) / 2);\n  }\n  var tp = 0, sumIou = 0;\n  for (var i = 0; i < pred.length; i++) {\n    var p = pred[i], near = cellNeighbors(grid, (p[0] + p[2]) / 2, (p[1] + p[3]) / 2);\n    var best = 0, bj = -1;\n    for (var q = 0; q < near.length; q++) {\n      j = near[q];\n      if (used[j]) continue;\n      var v = iou(p, gt[j]);\n      if (v > best || (v === best && v > 0 && j < bj)) { best = v; bj = j; }\n    }\n    if (bj >= 0 && best >= IOU_MATCH) { used[bj] = true; tp++; sumIou += best; }\n  }\n  return { tp: tp, fp: pred.length - tp, fn: gt.length - tp, sumIou: sumIou };\n}\n\n// ---------------------------------------------------------------- emulacion de SimpleBlobDetector\n// cands: [{x, y, r}] en orden de umbral creciente; agrupa por distancia de centros < minDist y\n// conserva los grupos vistos en >= minRepeat umbrales (mismo criterio que OpenCV).\nfunction clusterBlobs(cands) {\n  var cells = {}, clusters = [], cs = BLOB.minDist, i, c;\n  for (i = 0; i < cands.length; i++) {\n    c = cands[i];\n    var gx = Math.floor(c.x / cs), gy = Math.floor(c.y / cs), hit = null;\n    for (var dx = -1; dx <= 1 && !hit; dx++) for (var dy = -1; dy <= 1 && !hit; dy++) {\n      var lst = cells[(gx + dx) + \"_\" + (gy + dy)];\n      if (!lst) continue;\n      for (var k = 0; k < lst.length; k++) {\n        var cl = lst[k], ddx = cl.x - c.x, ddy = cl.y - c.y;\n        if (ddx * ddx + ddy * ddy < cs * cs) { hit = cl; break; }\n      }\n    }\n    if (hit) {\n      hit.sx += c.x; hit.sy += c.y; hit.n++; hit.rs.push(c.r);\n      hit.x = hit.sx / hit.n; hit.y = hit.sy / hit.n;\n    } else {\n      var nc = { x: c.x, y: c.y, sx: c.x, sy: c.y, n: 1, rs: [c.r] };\n      clusters.push(nc);\n      var key = gx + \"_\" + gy;\n      (cells[key] = cells[key] || []).push(nc);\n    }\n  }\n  var out = [];\n  for (i = 0; i < clusters.length && out.length < MAX_PER_TILE; i++) {\n    var q = clusters[i];\n    if (q.n < BLOB.minRepeat) continue;\n    q.rs.sort(function (a, b) { return a - b; });\n    out.push({ x: q.x, y: q.y, r: q.rs[Math.floor(q.rs.length / 2)] });\n  }\n  return out;\n}\n\nfunction num6(v) { return isFinite(v) ? Math.round(v * 1e6) / 1e6 : 0; }\n\n// ===== ai_final.js: agrega metricas y escribe sherlock_ai_results.json =====\n// El tiempo de la 1a imagen incluye la carga del modelo (~5 s); se informa aparte la media sin ella.\n(function () {\n  var lines = readLines(F_IMGRES);\n  var s = { tp: 0, fp: 0, fn: 0, iou: 0, time: 0, timeNoLoad: 0 }, n = lines.length;\n  for (var i = 0; i < n; i++) {\n    var p = lines[i].split(\" \");\n    s.tp += parseInt(p[2], 10); s.fp += parseInt(p[3], 10); s.fn += parseInt(p[4], 10);\n    s.iou += parseFloat(p[5]); s.time += parseFloat(p[6]);\n    if (i > 0) s.timeNoLoad += parseFloat(p[6]);\n  }\n  var pr = (s.tp + s.fp) > 0 ? s.tp / (s.tp + s.fp) : 0, rc = (s.tp + s.fn) > 0 ? s.tp / (s.tp + s.fn) : 0;\n  var f1 = (pr + rc) > 0 ? 2 * pr * rc / (pr + rc) : 0, mi = s.tp > 0 ? s.iou / s.tp : 0;\n  var mt = n > 0 ? s.time / n : 0, mt2 = n > 1 ? s.timeNoLoad / (n - 1) : mt;\n  var json = '{\\n  \"yolox_s_astrocyte\": {\"precision\": ' + num6(pr) + ', \"recall\": ' + num6(rc) + ', \"f1\": ' + num6(f1) +\n    ', \"mean_iou_matched\": ' + num6(mi) + ', \"tp\": ' + s.tp + ', \"fp\": ' + s.fp + ', \"fn\": ' + s.fn +\n    ', \"mean_inference_time_s\": ' + num6(mt) + ', \"mean_inference_time_s_without_model_load\": ' + num6(mt2) +\n    ', \"images\": ' + n + '}\\n}\\n';\n  writeText(DATA_DIR + \"\\\\sherlock_ai_results.json\", json);\n  log(\"== yolox_s_astrocyte P=\" + num6(pr) + \" R=\" + num6(rc) + \" F1=\" + num6(f1) + \" IoU=\" + num6(mi) +\n      \" t/img=\" + num6(mt) + \" s (sin carga del modelo: \" + num6(mt2) + \" s)\");\n  log(\"Resultados en \" + DATA_DIR + \"\\\\sherlock_ai_results.json\");\n})();\n"
-                                },
-                                "enabled": {
-                                    "bool": true
-                                },
-                                "name": "final"
-                            },
-                            "id": "system:script",
-                            "instr": "final"
                         }
                     ],
                     "enabled": {
@@ -382,7 +553,7 @@
         "engine storage version": 20251124,
         "engine version": "8.50.01.0712",
         "os running": "x86_64 Windows 10 Version 2009",
-        "program save time": "29 Nov 2026 20:00:00 +0100"
+        "program save time": "30 Nov 2026 22:30:00 +0100"
     },
     "tabbedMode": false,
     "watchedValues": []
